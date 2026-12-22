@@ -9,8 +9,33 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.mintwise.expense.agent.QwenClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 private val Context.dataStore by preferencesDataStore(name = "mintwise_settings")
+
+data class PendingNotificationTx(
+    val id: String,
+    val appName: String,
+    val packageName: String,
+    val amount: Double,
+    val kind: String,
+    val category: String,
+    val description: String,
+    val occurredOn: String,
+    val rawText: String,
+    val reason: String,
+)
 
 /**
  * Persists the Qwen API configuration on-device using Jetpack DataStore.
@@ -104,6 +129,109 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    val autoCaptureEnabledFlow: Flow<Boolean> = context.dataStore.data.map {
+        it[AUTO_CAPTURE_KEY] ?: false
+    }
+
+    val allowedPackagesFlow: Flow<Set<String>> = context.dataStore.data.map {
+        it[ALLOWED_PACKAGES_KEY] ?: emptySet()
+    }
+
+    val pendingReviewsFlow: Flow<List<PendingNotificationTx>> = context.dataStore.data.map { prefs ->
+        parsePendingReviews(prefs[PENDING_REVIEWS_KEY])
+    }
+
+    suspend fun setAutoCaptureEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[AUTO_CAPTURE_KEY] = enabled }
+    }
+
+    suspend fun toggleAllowedPackage(pkg: String) {
+        context.dataStore.edit { prefs ->
+            val cur = prefs[ALLOWED_PACKAGES_KEY] ?: emptySet()
+            prefs[ALLOWED_PACKAGES_KEY] = if (pkg in cur) cur - pkg else cur + pkg
+        }
+    }
+
+    suspend fun isDuplicateAndMark(fingerprint: String): Boolean {
+        var isDuplicate = false
+        context.dataStore.edit { prefs ->
+            val existing = prefs[PROCESSED_HASHES_KEY]
+                ?.split('\n')
+                ?.filter { it.isNotEmpty() }
+                ?.toMutableList()
+                ?: mutableListOf()
+            if (fingerprint in existing) {
+                isDuplicate = true
+            } else {
+                existing.add(fingerprint)
+                val trimmed = if (existing.size > 150) existing.takeLast(150) else existing
+                prefs[PROCESSED_HASHES_KEY] = trimmed.joinToString("\n")
+            }
+        }
+        return isDuplicate
+    }
+
+    suspend fun addPendingReview(item: PendingNotificationTx) {
+        context.dataStore.edit { prefs ->
+            val current = parsePendingReviews(prefs[PENDING_REVIEWS_KEY])
+            val updated = (listOf(item) + current).take(30)
+            prefs[PENDING_REVIEWS_KEY] = serializePendingReviews(updated)
+        }
+    }
+
+    suspend fun removePendingReview(id: String) {
+        context.dataStore.edit { prefs ->
+            val current = parsePendingReviews(prefs[PENDING_REVIEWS_KEY])
+            val updated = current.filterNot { it.id == id }
+            prefs[PENDING_REVIEWS_KEY] = serializePendingReviews(updated)
+        }
+    }
+
+    private fun parsePendingReviews(raw: String?): List<PendingNotificationTx> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = Json.parseToJsonElement(raw).jsonArray
+            array.mapNotNull { el ->
+                val obj = el.jsonObject
+                val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                PendingNotificationTx(
+                    id = id,
+                    appName = obj["appName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    packageName = obj["packageName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    amount = obj["amount"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                    kind = obj["kind"]?.jsonPrimitive?.contentOrNull ?: "expense",
+                    category = obj["category"]?.jsonPrimitive?.contentOrNull ?: "Misc",
+                    description = obj["description"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    occurredOn = obj["occurredOn"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    rawText = obj["rawText"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    reason = obj["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun serializePendingReviews(items: List<PendingNotificationTx>): String {
+        val array: JsonArray = buildJsonArray {
+            items.forEach { item ->
+                add(
+                    buildJsonObject {
+                        put("id", item.id)
+                        put("appName", item.appName)
+                        put("packageName", item.packageName)
+                        put("amount", item.amount)
+                        put("kind", item.kind)
+                        put("category", item.category)
+                        put("description", item.description)
+                        put("occurredOn", item.occurredOn)
+                        put("rawText", item.rawText)
+                        put("reason", item.reason)
+                    }
+                )
+            }
+        }
+        return array.toString()
+    }
+
     companion object {
         private val API_KEY = stringPreferencesKey("qwen_api_key")
         private val BASE_URL_KEY = stringPreferencesKey("qwen_base_url")
@@ -113,6 +241,10 @@ class SettingsStore(private val context: Context) {
         private val EUR_RATE_KEY = doublePreferencesKey("eur_rate_rub")
         private val DARK_THEME_KEY = booleanPreferencesKey("dark_theme")
         private val LANGUAGE_KEY = stringPreferencesKey("app_language")
+        private val AUTO_CAPTURE_KEY = booleanPreferencesKey("auto_capture_enabled")
+        private val ALLOWED_PACKAGES_KEY = stringSetPreferencesKey("allowed_notification_packages")
+        private val PROCESSED_HASHES_KEY = stringPreferencesKey("processed_notification_hashes")
+        private val PENDING_REVIEWS_KEY = stringPreferencesKey("pending_review_txs")
     }
 }
 
