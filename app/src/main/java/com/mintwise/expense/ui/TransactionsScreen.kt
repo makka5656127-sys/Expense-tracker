@@ -68,7 +68,7 @@ fun TransactionsScreen(viewModel: ExpenseViewModel) {
                                 )
                             }
                             Text(
-                                "%s%.2f".format(if (tx.kind == "income") "+" else "-", tx.amount),
+                                "${if (tx.kind == "income") "+" else "-"}${formatMoney(tx.amount, state?.currency ?: com.mintwise.expense.data.AppCurrency.RUB, state?.rubPerUnit ?: 1.0)}",
                                 color = if (tx.kind == "income") Income else Expense,
                                 style = MaterialTheme.typography.bodyLarge,
                             )
