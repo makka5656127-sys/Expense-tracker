@@ -66,6 +66,7 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
     val allowedPackages by viewModel.allowedPackages.collectAsState()
     val pendingReviews by viewModel.pendingReviews.collectAsState()
     val notifLogs by viewModel.notifLogs.collectAsState()
+    val lastSeenApp by viewModel.lastSeenApp.collectAsState()
     val isRu = activeLanguage == "ru"
     val savedKey by viewModel.apiKey.collectAsState()
     val savedBaseUrl by viewModel.baseUrl.collectAsState()
@@ -157,11 +158,13 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                OutlinedButton(
-                    onClick = {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    },
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
                     Text(
                         if (hasNotifAccess) {
                             if (isRu) "Открыть настройки доступа" else "Open access settings"
@@ -169,6 +172,13 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                             if (isRu) "Выдать доступ к уведомлениям" else "Grant notification access"
                         },
                     )
+                }
+                    OutlinedButton(
+                        onClick = { ExpenseNotificationListener.requestRebindService(context) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (isRu) "Переподключить сервис" else "Reconnect service")
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -263,6 +273,13 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                     OutlinedButton(onClick = { viewModel.clearNotifLogs() }) {
                         Text(if (isRu) "Очистить лог" else "Clear log")
                     }
+                }
+                if (lastSeenApp.isNotBlank()) {
+                    Text(
+                        "Последнее полученное приложение: $lastSeenApp",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
                 }
             }
         }
