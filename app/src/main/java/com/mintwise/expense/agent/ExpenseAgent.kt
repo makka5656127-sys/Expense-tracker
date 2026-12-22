@@ -266,6 +266,8 @@ class ExpenseAgent(
               Utilities, Health, Travel, Subscriptions, Income, Misc.
             - For questions, call get_summary or list_transactions first.
             - No emojis. No praise. Be brief.
+            - Reply in the language of the user's message (in Russian if the user writes in Russian).
+            - Always keep category keys in English, tool names unchanged, and dates in YYYY-MM-DD format.
         """.trimIndent()
 
         private val TOOLS: JsonArray = buildJsonArray {
