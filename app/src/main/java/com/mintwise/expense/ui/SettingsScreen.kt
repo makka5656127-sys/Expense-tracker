@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -36,12 +38,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mintwise.expense.R
 import com.mintwise.expense.agent.QwenClient
+import com.mintwise.expense.data.AppCurrency
 import com.mintwise.expense.ui.theme.Expense
 import com.mintwise.expense.ui.theme.Income
 import com.mintwise.expense.ui.theme.TextSecondary
 
 @Composable
 fun SettingsScreen(viewModel: ExpenseViewModel) {
+    val activeCurrency by viewModel.currency.collectAsState()
+    val darkTheme by viewModel.darkTheme.collectAsState()
     val savedKey by viewModel.apiKey.collectAsState()
     val savedBaseUrl by viewModel.baseUrl.collectAsState()
     val savedModelId by viewModel.modelId.collectAsState()
@@ -72,6 +77,65 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.displayMedium)
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Валюта / Currency", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Выберите валюту отображения. Графики и суммы пересчитываются автоматически.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val currencies = listOf(
+                        AppCurrency.RUB to "₽ RUB",
+                        AppCurrency.EUR to "€ EUR",
+                        AppCurrency.USD to "$ USD",
+                    )
+                    currencies.forEach { (curr, label) ->
+                        if (activeCurrency == curr) {
+                            Button(onClick = { viewModel.setCurrency(curr) }) {
+                                Text(label)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { viewModel.setCurrency(curr) }) {
+                                Text(label)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Тема оформления / Theme", style = MaterialTheme.typography.headlineSmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        Text("Тёмная тема", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (darkTheme) "Включена (тёмный режим)" else "Выключена (светлый режим)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    }
+                    Switch(
+                        checked = darkTheme,
+                        onCheckedChange = { viewModel.setDarkTheme(it) },
+                    )
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
