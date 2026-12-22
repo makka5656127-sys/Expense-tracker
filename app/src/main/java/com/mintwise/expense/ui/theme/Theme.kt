@@ -2,6 +2,7 @@ package com.mintwise.expense.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
@@ -55,10 +56,32 @@ private val MintwiseLight = lightColorScheme(
     onError = Color.White,
 )
 
+private val MintwiseDark = darkColorScheme(
+    primary = Indigo,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF312E81),
+    onPrimaryContainer = Color(0xFFE0E7FF),
+    secondary = Warn,
+    onSecondary = Color.White,
+    tertiary = Income,
+    background = Color(0xFF0F1117),
+    onBackground = Color(0xFFF3F4F6),
+    surface = Color(0xFF181B24),
+    onSurface = Color(0xFFF3F4F6),
+    surfaceVariant = Color(0xFF222633),
+    onSurfaceVariant = Color(0xFF9CA3AF),
+    outline = Color(0xFF2E3342),
+    error = Expense,
+    onError = Color.White,
+)
+
 @Composable
-fun MintwiseTheme(content: @Composable () -> Unit) {
+fun MintwiseTheme(
+    darkTheme: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     MaterialTheme(
-        colorScheme = MintwiseLight,
+        colorScheme =if (darkTheme) MintwiseDark else  MintwiseLight,
         typography = MintwiseTypography,
         content = content,
     )
