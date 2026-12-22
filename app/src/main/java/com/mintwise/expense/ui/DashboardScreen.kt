@@ -141,7 +141,7 @@ private fun TopStats(state: DashboardState) {
             iconTint = Indigo,
             iconBg = IndigoSoft,
             label = "Balance",
-            value = formatAmount(state.funds.firstOrNull()?.balance ?: 0.0),
+            value = formatMoney(state.funds.firstOrNull()?.balance ?: 0.0, state.currency, state.rubPerUnit),
             modifier = Modifier.weight(1f),
         )
         StatTile(
@@ -149,7 +149,7 @@ private fun TopStats(state: DashboardState) {
             iconTint = Expense,
             iconBg = ExpenseSoft,
             label = "Spent",
-            value = formatAmount(state.summary.expense),
+            value = formatMoney(state.summary.expense, state.currency, state.rubPerUnit),
             modifier = Modifier.weight(1f),
         )
     }
@@ -159,7 +159,7 @@ private fun TopStats(state: DashboardState) {
             iconTint = Income,
             iconBg = IncomeSoft,
             label = "Income",
-            value = formatAmount(state.summary.income),
+            value = formatMoney(state.summary.income, state.currency, state.rubPerUnit),
             modifier = Modifier.weight(1f),
         )
         val rate = if (state.summary.income > 0)
@@ -209,7 +209,7 @@ private fun StatTile(
 @Composable
 private fun CategoryBreakdownCard(state: DashboardState) {
     SectionCard(title = "Expenses by Category") {
-        CategoryDonut(totals = state.spent, centerLabel = state.month)
+        CategoryDonut(totals = state.spent, centerLabel = state.month, currency = state.currency, rubPerUnit = state.rubPerUnit)
     }
 }
 
@@ -230,7 +230,7 @@ private fun BudgetVsActualCard(state: DashboardState) {
                     ) {
                         Text(b.category, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${formatAmount(actual)} / ${formatAmount(b.amount)}",
+                            "${formatMoney(actual, state.currency, state.rubPerUnit)} / ${formatMoney(b.amount, state.currency, state.rubPerUnit)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (over) Expense else TextSecondary,
                         )
@@ -336,7 +336,7 @@ private fun AgentChatCard(
             }
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -480,7 +480,7 @@ private fun UpcomingBillsCard(state: DashboardState, onPaid: (Long) -> Unit) {
                             color = TextSecondary,
                         )
                     }
-                    Text(formatAmount(bill.amount), style = MaterialTheme.typography.bodyLarge)
+                    Text(formatMoney(bill.amount, state.currency, state.rubPerUnit), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -523,7 +523,7 @@ private fun GoalsCard(state: DashboardState) {
                         Column(Modifier.weight(1f)) {
                             Text(goal.name, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "${formatAmount(goal.savedAmount)} of ${formatAmount(goal.targetAmount)}" +
+                                "${formatMoney(goal.savedAmount, state.currency, state.rubPerUnit)} of ${formatMoney(goal.targetAmount, state.currency, state.rubPerUnit)}" +
                                     (goal.deadline?.let { " · by $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
@@ -591,7 +591,7 @@ private fun RecentTransactionsCard(state: DashboardState) {
                     )
                 }
                 Text(
-                    "${if (tx.kind == "income") "+" else "-"}${formatAmount(tx.amount)}",
+                    "${if (tx.kind == "income") "+" else "-"}${formatMoney(tx.amount, state.currency, state.rubPerUnit)}",
                     color = if (tx.kind == "income") Income else Expense,
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -645,8 +645,8 @@ private fun computeInsights(state: DashboardState): List<Insight> {
                     tint = Expense,
                     bg = ExpenseSoft,
                     title = "Over budget on ${b.category}",
-                    message = "Spent ${formatAmount(actual)} against a cap of " +
-                        "${formatAmount(b.amount)} — ${formatAmount(over)} over.",
+                    message = "Spent ${formatMoney(actual, state.currency, state.rubPerUnit)} against a cap of " +
+                        "${formatMoney(b.amount, state.currency, state.rubPerUnit)} — ${formatMoney(over, state.currency, state.rubPerUnit)} over.",
                 )
             )
         }
@@ -663,7 +663,7 @@ private fun computeInsights(state: DashboardState): List<Insight> {
                 tint = Warn,
                 bg = WarnSoft,
                 title = "Set a cap on ${topUntracked.key}?",
-                message = "You spent ${formatAmount(topUntracked.value)} on ${topUntracked.key} " +
+                message = "You spent ${formatMoney(topUntracked.value, state.currency, state.rubPerUnit)} on ${topUntracked.key} " +
                     "this month with no budget set.",
             )
         )
@@ -678,7 +678,7 @@ private fun computeInsights(state: DashboardState): List<Insight> {
                 tint = Indigo,
                 bg = IndigoSoft,
                 title = "Bill due: ${nextBill.name}",
-                message = "${formatAmount(nextBill.amount)} due on ${nextBill.dueOn}.",
+                message = "${formatMoney(nextBill.amount, state.currency, state.rubPerUnit)} due on ${nextBill.dueOn}.",
             )
         )
     }
