@@ -145,6 +145,12 @@ class SettingsStore(private val context: Context) {
         prefs[NOTIF_LOGS_KEY]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
     }
 
+    val lastSeenAppFlow: Flow<String> = context.dataStore.data.map { it[LAST_SEEN_APP_KEY].orEmpty() }
+
+    suspend fun setLastSeenApp(value: String) {
+        context.dataStore.edit { it[LAST_SEEN_APP_KEY] = value }
+    }
+
     suspend fun addNotifLog(entry: String) {
         val cleaned = entry.replace("\n", " ").trim()
         if (cleaned.isEmpty()) return
@@ -267,6 +273,7 @@ class SettingsStore(private val context: Context) {
         private val PROCESSED_HASHES_KEY = stringPreferencesKey("processed_notification_hashes")
         private val PENDING_REVIEWS_KEY = stringPreferencesKey("pending_review_txs")
         private val NOTIF_LOGS_KEY = stringPreferencesKey("notif_diag_logs")
+        private val LAST_SEEN_APP_KEY = stringPreferencesKey("last_seen_notif_app")
     }
 }
 
