@@ -90,6 +90,35 @@ class ExpenseRepository(private val db: AppDatabase) {
         return db.transactionDao().forMonth(m, limit)
     }
 
+    suspend fun clearMonth(month: String? = null): Int {
+        val m = month ?: currentMonth()
+        val net = db.transactionDao().netForMonth(m)
+        val deleted = db.transactionDao().deleteForMonth(m)
+        if (deleted > 0) {
+            ensureDefaultFund()
+            db.fundDao().adjust(DEFAULT_FUND, -net)
+        }
+        return deleted
+    }
+
+    suspend fun transactionsForDate(date: String, limit: Int = 100): List<TransactionEntity> =
+        db.transactionDao().forDate(date, limit)
+
+    suspend fun transactionsForYear(year: String, limit: Int = 200): List<TransactionEntity> =
+        db.transactionDao().forYear(year, limit)
+
+    suspend fun dateSummary(date: String): MonthSummary {
+        val income = db.transactionDao().incomeForDate(date)
+        val expense = db.transactionDao().expenseForDate(date)
+        return MonthSummary(month = date, income = income, expense = expense, net = income - expense, budgeted = 0.0)
+    }
+
+    suspend fun yearSummary(year: String): MonthSummary {
+        val income = db.transactionDao().incomeForYear(year)
+        val expense = db.transactionDao().expenseForYear(year)
+        return MonthSummary(month = year, income = income, expense = expense, net = income - expense, budgeted = 0.0)
+    }
+
     suspend fun budgetsFor(month: String? = null): List<BudgetEntity> {
         val m = month ?: currentMonth()
         return db.budgetDao().forMonth(m)
