@@ -27,7 +27,7 @@ class MintwiseApp : Application() {
         val db = AppDatabase.get(this)
         repository = ExpenseRepository(db)
         settings = SettingsStore(this)
-        agent = ExpenseAgent(repository, QwenClient())
+        agent = ExpenseAgent(repository, QwenClient(), settings = settings)
         scope.launch { repository.ensureDefaultFund() }
     }
 
