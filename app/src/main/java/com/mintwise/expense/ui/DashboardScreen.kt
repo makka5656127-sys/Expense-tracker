@@ -329,7 +329,7 @@ private fun AgentChatCard(
             )
             if (!hasToken) {
                 Text(
-                    "No Claude token saved. Add one under Settings.",
+                    "No Qwen API key saved. Add one under Settings.",
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall,
                 )
