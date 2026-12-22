@@ -30,9 +30,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.mintwise.expense.R
 import com.mintwise.expense.agent.QwenClient
 import com.mintwise.expense.ui.theme.Expense
 import com.mintwise.expense.ui.theme.Income
@@ -69,26 +71,23 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.displayMedium)
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.displayMedium)
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Qwen API Key", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.settings_api_key_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Paste your Alibaba Cloud Model Studio API key. Sent as " +
-                        "Authorization: Bearer to the configured OpenAI-compatible endpoint. " +
-                        "Stored locally in app-private DataStore (unencrypted) — suitable " +
-                        "for personal test builds only.",
+                    stringResource(R.string.settings_api_key_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
                 OutlinedTextField(
                     value = keyDraft,
                     onValueChange = { keyDraft = it; keySaved = false },
-                    label = { Text("API Key") },
+                    label = { Text(stringResource(R.string.settings_api_key_label)) },
                     singleLine = true,
                     visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
@@ -108,27 +107,27 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                             keySaved = true
                         },
                         enabled = keyDraft.isNotBlank(),
-                    ) { Text("Save") }
+                    ) { Text(stringResource(R.string.action_save)) }
                     OutlinedButton(
                         onClick = {
                             viewModel.clearApiKey()
                             keyDraft = ""
                             keySaved = false
                         },
-                    ) { Text("Clear") }
+                    ) { Text(stringResource(R.string.action_clear)) }
                 }
                 if (keySaved) {
-                    Text("Saved.", color = Income, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_saved), color = Income, style = MaterialTheme.typography.bodySmall)
                 }
                 if (savedKey.isNotBlank()) {
                     Text(
-                        "Active key: ${savedKey.take(8)}… (${savedKey.length} chars)",
+                        stringResource(R.string.settings_active_key, savedKey.take(8), savedKey.length),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
                 } else {
                     Text(
-                        "No API key set — the agent stays silent until you add one.",
+                        stringResource(R.string.settings_no_api_key),
                         color = Expense,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -141,24 +140,23 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Endpoint & Model", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.settings_endpoint_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Regional Alibaba Cloud Model Studio OpenAI-compatible Base URL. " +
-                        "The client appends /chat/completions automatically if omitted.",
+                    stringResource(R.string.settings_endpoint_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
                 OutlinedTextField(
                     value = baseUrlDraft,
                     onValueChange = { baseUrlDraft = it; configSaved = false },
-                    label = { Text("Base URL") },
+                    label = { Text(stringResource(R.string.settings_base_url_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = modelDraft,
                     onValueChange = { modelDraft = it; configSaved = false },
-                    label = { Text("Model ID") },
+                    label = { Text(stringResource(R.string.settings_model_id_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -169,7 +167,7 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                             configSaved = true
                         },
                         enabled = baseUrlDraft.isNotBlank() && modelDraft.isNotBlank(),
-                    ) { Text("Save") }
+                    ) { Text(stringResource(R.string.action_save)) }
                     OutlinedButton(
                         onClick = {
                             viewModel.resetEndpointDefaults()
@@ -177,10 +175,10 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                             modelDraft = QwenClient.DEFAULT_MODEL
                             configSaved = false
                         },
-                    ) { Text("Reset defaults") }
+                    ) { Text(stringResource(R.string.action_reset_defaults)) }
                 }
                 if (configSaved) {
-                    Text("Endpoint settings saved.", color = Income, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_endpoint_saved), color = Income, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -190,16 +188,14 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("About", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.settings_about_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Agentic records expenses, income, budgets, goals, and bills via an " +
-                        "LLM agent (Alibaba Qwen / OpenAI-compatible API) that calls tools " +
-                        "to mutate a local SQLite database. All data lives on this device.",
+                    stringResource(R.string.settings_about_desc),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Model: $savedModelId  ·  Endpoint: $savedBaseUrl",
+                    stringResource(R.string.settings_about_meta, savedModelId, savedBaseUrl),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
