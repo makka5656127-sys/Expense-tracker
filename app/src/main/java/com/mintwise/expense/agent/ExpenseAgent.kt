@@ -149,10 +149,19 @@ class ExpenseAgent(
             }
         }
         "list_transactions" -> {
-            val month = input["month"]?.asString()
-            val limit = input["limit"]?.jsonPrimitive?.intOrNull ?: 20
-            val rows = repo.recentTransactions(month = month, limit = limit)
+           val date = input["date"]?.asString()?.takeIf { it.isNotBlank() }
+            val month = input["month"]?.asString()?.takeIf { it.isNotBlank() }
+            val year = input["year"]?.asString()?.takeIf { it.isNotBlank() }
+            val limit = input["limit"]?.jsonPrimitive?.intOrNull ?: 30
+            val rows = when {
+                date != null -> repo.transactionsForDate(date, limit)
+                year != null -> repo.transactionsForYear(year, limit)
+                else -> repo.recentTransactions(month = month, limit = limit)
+            }
+            val period = date ?: year ?: month ?: ExpenseRepository.currentMonth()
             buildJsonObject {
+                put("period", period)
+                put("found", rows.isNotEmpty())
                 put("transactions", buildJsonArray {
                     rows.forEach { tx ->
                         add(buildJsonObject {
@@ -167,10 +176,16 @@ class ExpenseAgent(
             }
         }
         "get_summary" -> {
-            val month = input["month"]?.asString()
-            val sum = repo.monthSummary(month)
-            val budgetsList = repo.budgetsFor(month)
-            val totals = repo.categoryTotals(month)
+            val date = input["date"]?.asString()?.takeIf { it.isNotBlank() }
+            val month = input["month"]?.asString()?.takeIf { it.isNotBlank() }
+            val year = input["year"]?.asString()?.takeIf { it.isNotBlank() }
+            val sum = when {
+                date != null -> repo.dateSummary(date)
+                year != null -> repo.yearSummary(year)
+                else -> repo.monthSummary(month)
+            }
+            val budgetsList = if (date == null && year == null) repo.budgetsFor(month) else emptyList()
+            val totals = if (date == null && year == null) repo.categoryTotals(month) else emptyMap()
             buildJsonObject {
                 put("summary", buildJsonObject {
                     put("month", sum.month)
@@ -290,6 +305,7 @@ class ExpenseAgent(
             - Categories: Food, Transport, Entertainment, Bills, Shopping,
               Utilities, Health, Travel, Subscriptions, Income, Misc.
             - For questions, call get_summary or list_transactions first.
+            - For questions about a specific day, month, or year, pass date (YYYY-MM-DD), month (YYYY-MM), or year (YYYY) to list_transactions or get_summary; if found is false, tell the user clearly no transactions were recorded for that period.
             - To convert or switch the displayed chart and app currency (RUB, EUR, USD), call set_currency.
             - No emojis. No praise. Be brief.
             - Reply in the language of the user's message (in Russian if the user writes in Russian).
@@ -353,6 +369,14 @@ class ExpenseAgent(
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("month", buildJsonObject { put("type", "string") })
+                        put("date", buildJsonObject {
+                            put("type", "string")
+                            put("description", "ISO date YYYY-MM-DD")
+                        })
+                        put("year", buildJsonObject {
+                            put("type", "string")
+                            put("description", "Year YYYY")
+                        })
                         put("limit", buildJsonObject { put("type", "integer") })
                     })
                 },
@@ -364,6 +388,14 @@ class ExpenseAgent(
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("month", buildJsonObject { put("type", "string") })
+                        put("date", buildJsonObject {
+                            put("type", "string")
+                            put("description", "ISO date YYYY-MM-DD")
+                        })
+                        put("year", buildJsonObject {
+                            put("type", "string")
+                            put("description", "Year YYYY")
+                        })
                     })
                 },
             ))
