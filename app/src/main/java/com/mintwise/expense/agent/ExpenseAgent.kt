@@ -80,8 +80,7 @@ class ExpenseAgent(
                     val input = if (argsRaw.isBlank()) {
                         JsonObject(emptyMap())
                     } else {
-                        runCatching { QwenClient.jsonCodec.parseToJsonElement(argsRaw).jsonObject }
-                            .getOrElse { JsonObject(emptyMap()) }
+                       try { QwenClient.jsonCodec.parseToJsonElement(argsRaw).jsonObject } catch (e: Exception) { val err = buildJsonObject { put("error", "invalid JSON arguments: ${e.message}") }; actions.add(AgentAction(name, JsonObject(emptyMap()), err)); messages.add(toolResultMessage(id, err.toString())); continue }
                     }
                     val result = executeTool(name, input)
                     actions.add(AgentAction(name, input, result))
