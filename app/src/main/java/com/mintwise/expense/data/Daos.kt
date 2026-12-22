@@ -84,6 +84,67 @@ interface TransactionDao {
 
     @Insert
     suspend fun insert(tx: TransactionEntity): Long
+
+    @Query(
+        """SELECT * FROM transactions
+           WHERE occurredOn = :date
+           ORDER BY occurredOn DESC, id DESC LIMIT :limit"""
+    )
+    fun observeForDate(date: String, limit: Int): Flow<List<TransactionEntity>>
+
+    @Query(
+        """SELECT * FROM transactions
+           WHERE occurredOn = :date
+           ORDER BY occurredOn DESC, id DESC LIMIT :limit"""
+    )
+    suspend fun forDate(date: String, limit: Int): List<TransactionEntity>
+
+    @Query(
+        """SELECT * FROM transactions
+           WHERE substr(occurredOn, 1, 4) = :year
+           ORDER BY occurredOn DESC, id DESC LIMIT :limit"""
+    )
+    fun observeForYear(year: String, limit: Int): Flow<List<TransactionEntity>>
+
+    @Query(
+        """SELECT * FROM transactions
+           WHERE substr(occurredOn, 1, 4) = :year
+           ORDER BY occurredOn DESC, id DESC LIMIT :limit"""
+    )
+    suspend fun forYear(year: String, limit: Int): List<TransactionEntity>
+
+    @Query(
+        """SELECT COALESCE(SUM(CASE WHEN kind = 'income' THEN amount END), 0)
+           FROM transactions WHERE occurredOn = :date"""
+    )
+    suspend fun incomeForDate(date: String): Double
+
+    @Query(
+        """SELECT COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount END), 0)
+           FROM transactions WHERE occurredOn = :date"""
+    )
+    suspend fun expenseForDate(date: String): Double
+
+    @Query(
+        """SELECT COALESCE(SUM(CASE WHEN kind = 'income' THEN amount END), 0)
+           FROM transactions WHERE substr(occurredOn, 1, 4) = :year"""
+    )
+    suspend fun incomeForYear(year: String): Double
+
+    @Query(
+        """SELECT COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount END), 0)
+           FROM transactions WHERE substr(occurredOn, 1, 4) = :year"""
+    )
+    suspend fun expenseForYear(year: String): Double
+
+    @Query(
+        """SELECT COALESCE(SUM(CASE WHEN kind = 'income' THEN amount ELSE -amount END), 0)
+           FROM transactions WHERE substr(occurredOn, 1, 7) = :month"""
+    )
+    suspend fun netForMonth(month: String): Double
+
+    @Query("DELETE FROM transactions WHERE substr(occurredOn, 1, 7) = :month")
+    suspend fun deleteForMonth(month: String): Int
 }
 
 @Dao
