@@ -3,6 +3,8 @@ package com.mintwise.expense.agent
 import com.mintwise.expense.data.ExpenseRepository
 import com.mintwise.expense.data.AppCurrency
 import com.mintwise.expense.data.SettingsStore
+import com.mintwise.expense.data.PendingNotificationTx
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -113,6 +115,140 @@ class ExpenseAgent(
         }
 
         return AgentReply("The Oracle got stuck in a loop. Try rephrasing.", actions)
+    }
+
+    suspend fun processNotification(
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        appName: String,
+        packageName: String,
+        title: String,
+        body: String,
+        occurredOn: String,
+        occurredTime: String,
+    ): String {
+        if (apiKey.isBlank()) return "skipped_no_key"
+
+        val systemPrompt = """
+            You are a financial notification parser. Analyze the notification and return ONLY a single valid JSON object with NO markdown, NO code fences, and NO extra text:
+            {"action":"expense|income|refund|transfer_self|ignore","amount":123.45,"currency":"RUB|USD|EUR","merchant":"...","category":"Food|Transport|Entertainment|Bills|Shopping|Utilities|Health|Travel|Subscriptions|Income|Misc","description":"...","confidence":"high|low","reason":"..."}
+            Rules:
+            - Transfers between user's own accounts or cards -> "transfer_self" (NOT an expense!).
+            - Refund, cancelled purchase, or cashback -> "refund".
+            - Ads, balance updates, OTP/verification codes, reminders -> "ignore".
+            - If the operation is ambiguous (unclear amount, type, or recipient) -> "confidence":"low".
+            - Always output strictly valid JSON.
+        """.trimIndent()
+
+        val rawInput = "$appName: $title — $body"
+        val userText = "App: $appName ($packageName)\nDate: $occurredOn $occurredTime\nTitle: $title\nBody: $body"
+
+        val response = client.chatCompletions(
+            apiKey = apiKey,
+            model = model,
+            maxTokens = QwenClient.DEFAULT_MAX_TOKENS,
+            system = systemPrompt,
+            tools = JsonArray(emptyList()),
+            messages = JsonArray(listOf(userMessage(userText))),
+            baseUrl = baseUrl,
+        )
+
+        val content = response["choices"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("message")?.jsonObject
+            ?.get("content")?.asString()
+            ?.trim()
+            .orEmpty()
+
+        val cleaned = content
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val start = cleaned.indexOf('{')
+        val end = cleaned.lastIndexOf('}')
+        if (start == -1 || end <= start) {
+            repo.logAgent(rawInput, "Notification parse failed: no JSON", null)
+            return "ignore"
+        }
+
+        val jsonObj = try {
+            QwenClient.jsonCodec.parseToJsonElement(cleaned.substring(start, end + 1)).jsonObject
+        } catch (e: Exception) {
+            repo.logAgent(rawInput, "Notification parse failed: ${e.message}", null)
+            return "ignore"
+        }
+
+        val action = jsonObj["action"]?.asString()?.trim()?.lowercase() ?: "ignore"
+        val rawAmount = jsonObj["amount"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+        val currency = jsonObj["currency"]?.asString()?.trim()?.uppercase() ?: "RUB"
+        val merchant = jsonObj["merchant"]?.asString()?.trim().orEmpty()
+        val category = jsonObj["category"]?.asString()?.trim()?.ifEmpty { "Misc" } ?: "Misc"
+        val description = jsonObj["description"]?.asString()?.trim().orEmpty()
+        val confidence = jsonObj["confidence"]?.asString()?.trim()?.lowercase() ?: "low"
+        val reason = jsonObj["reason"]?.asString()?.trim().orEmpty()
+
+        val rate = when (currency) {
+            "USD" -> settings?.usdRateFlow?.first() ?: AppCurrency.USD.defaultRubPerUnit
+            "EUR" -> settings?.eurRateFlow?.first() ?: AppCurrency.EUR.defaultRubPerUnit
+            else -> 1.0
+        }
+        val amountInRub = rawAmount * rate
+        val desc = description.ifEmpty { merchant.ifEmpty { title.ifEmpty { appName } } }
+
+        if (action == "ignore" || action == "transfer_self") {
+            repo.logAgent(rawInput, "Skipped notification ($action): $reason", null)
+            return action
+        }
+
+        if (confidence == "low" || amountInRub <= 0.0) {
+            val reviewKind = if (action == "income" || action == "refund") "income" else "expense"
+            settings?.addPendingReview(
+                PendingNotificationTx(
+                    id = UUID.randomUUID().toString(),
+                    appName = appName,
+                    packageName = packageName,
+                    amount = if (amountInRub > 0.0) amountInRub else 0.0,
+                    kind = reviewKind,
+                    category = category,
+                    description = if (action == "refund") "[Возврат] $desc" else desc,
+                    occurredOn = occurredOn,
+                    rawText = rawInput,
+                    reason = reason.ifEmpty { "Low confidence or invalid amount" },
+                )
+            )
+            repo.logAgent(rawInput, "Queued notification for review: $reason", null)
+            return "queued_review"
+        }
+
+        if (action == "refund") {
+            repo.recordTransaction(
+                amount = amountInRub,
+                kind = "income",
+                category = category,
+                description = "[Возврат] $desc",
+                occurredOn = occurredOn,
+                rawInput = rawInput,
+            )
+            repo.logAgent(rawInput, "Auto-recorded refund: $amountInRub RUB ($category)", null)
+            return "recorded_refund"
+        }
+
+        if (action == "expense" || action == "income") {
+            repo.recordTransaction(
+                amount = amountInRub,
+                kind = action,
+                category = category,
+                description = desc,
+                occurredOn = occurredOn,
+                rawInput = rawInput,
+            )
+            repo.logAgent(rawInput, "Auto-recorded $action: $amountInRub RUB ($category)", null)
+            return "recorded_$action"
+        }
+
+        repo.logAgent(rawInput, "Skipped notification (unknown action: $action)", null)
+        return "ignore"
     }
 
     private suspend fun executeTool(name: String, input: JsonObject): JsonObject = when (name) {
