@@ -1,5 +1,7 @@
 package com.mintwise.expense.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,8 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,25 +37,71 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.mintwise.expense.R
+import com.mintwise.expense.agent.ExpenseNotificationListener
 import com.mintwise.expense.agent.QwenClient
 import com.mintwise.expense.data.AppCurrency
 import com.mintwise.expense.ui.theme.Expense
 import com.mintwise.expense.ui.theme.Income
 import com.mintwise.expense.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(viewModel: ExpenseViewModel) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val activeCurrency by viewModel.currency.collectAsState()
     val darkTheme by viewModel.darkTheme.collectAsState()
     val activeLanguage by viewModel.language.collectAsState()
+    val autoCapture by viewModel.autoCaptureEnabled.collectAsState()
+    val allowedPackages by viewModel.allowedPackages.collectAsState()
+    val pendingReviews by viewModel.pendingReviews.collectAsState()
+    val isRu = activeLanguage == "ru"
     val savedKey by viewModel.apiKey.collectAsState()
     val savedBaseUrl by viewModel.baseUrl.collectAsState()
     val savedModelId by viewModel.modelId.collectAsState()
+
+    var hasNotifAccess by remember {
+        mutableStateOf(ExpenseNotificationListener.isAccessEnabled(context))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasNotifAccess = ExpenseNotificationListener.isAccessEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    var installedApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        installedApps = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(intent, 0)
+                .mapNotNull { ri ->
+                    val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkg == context.packageName) return@mapNotNull null
+                    val label = ri.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+                    label to pkg
+                }
+                .distinctBy { it.second }
+                .sortedBy { it.first.lowercase() }
+        }
+    }
+
+    var appSearch by remember { mutableStateOf("") }
+    var showAppPicker by remember { mutableStateOf(false) }
 
     var keyDraft by remember { mutableStateOf("") }
     var baseUrlDraft by remember { mutableStateOf(QwenClient.DEFAULT_BASE_URL) }
@@ -78,6 +129,164 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.displayMedium)
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    if (isRu) "Автоучёт из уведомлений" else "Notification Auto-Capture",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                if (hasNotifAccess) {
+                    Text(
+                        if (isRu) "Доступ к уведомлениям выдан" else "Notification access granted",
+                        color = Income,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    Text(
+                        if (isRu) {
+                            "Доступ к уведомлениям отключён. Включите его, чтобы автоматически учитывать операции из банков и приложений."
+                        } else {
+                            "Notification access is disabled. Enable it to automatically track transactions from your apps."
+                        },
+                        color = Expense,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    },
+                ) {
+                    Text(
+                        if (hasNotifAccess) {
+                            if (isRu) "Открыть настройки доступа" else "Open access settings"
+                        } else {
+                            if (isRu) "Выдать доступ к уведомлениям" else "Grant notification access"
+                        },
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        if (isRu) "Автоматический учёт расходов" else "Auto-capture expenses",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = autoCapture,
+                        onCheckedChange = { viewModel.setAutoCaptureEnabled(it) },
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showAppPicker = !showAppPicker },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    val count = allowedPackages.size
+                    Text(
+                        if (isRu) {
+                            if (showAppPicker) "Скрыть список (выбрано: $count)" else "Выбрано приложений: $count"
+                        } else {
+                            if (showAppPicker) "Hide app list (selected: $count)" else "Selected apps: $count"
+                        },
+                    )
+                }
+                if (showAppPicker) {
+                    OutlinedTextField(
+                        value = appSearch,
+                        onValueChange = { appSearch = it },
+                        label = { Text(if (isRu) "Поиск приложения" else "Search app") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val query = appSearch.trim().lowercase()
+                    val filteredApps = installedApps
+                        .filter { (label, pkg) ->
+                            query.isEmpty() || label.lowercase().contains(query) || pkg.lowercase().contains(query)
+                        }
+                        .sortedWith(
+                            compareByDescending<Pair<String, String>> { it.second in allowedPackages }
+                                .thenBy { it.first.lowercase() },
+                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        filteredApps.forEach { (label, pkg) ->
+                            val checked = pkg in allowedPackages
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { viewModel.toggleAllowedPackage(pkg) },
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        pkg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (pendingReviews.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        if (isRu) "На ручной проверке" else "Pending Review",
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    pendingReviews.forEachIndexed { index, item ->
+                        if (index > 0) HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                item.appName,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextSecondary,
+                            )
+                            Text(
+                                item.description,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                "%.2f".format(item.amount) + " ₽",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (item.kind == "income") Income else Expense,
+                            )
+                            if (item.reason.isNotBlank()) {
+                                Text(
+                                    item.reason,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { viewModel.approvePendingReview(item) }) {
+                                    Text(if (isRu) "Записать" else "Approve")
+                                }
+                                OutlinedButton(onClick = { viewModel.dismissPendingReview(item.id) }) {
+                                    Text(if (isRu) "Пропустить" else "Dismiss")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
