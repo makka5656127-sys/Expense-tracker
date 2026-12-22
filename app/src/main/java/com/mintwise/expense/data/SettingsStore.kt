@@ -44,6 +44,15 @@ class SettingsStore(private val context: Context) {
         it[DARK_THEME_KEY] ?: false
     }
 
+    val languageFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[LANGUAGE_KEY]?.takeIf { it == "en" || it == "ru" } ?: "ru"
+    }
+
+    suspend fun setLanguage(lang: String) {
+        val normalized = if (lang == "en") "en" else "ru"
+        context.dataStore.edit { it[LANGUAGE_KEY] = normalized }
+    }
+
     suspend fun setApiKey(apiKey: String) {
         context.dataStore.edit { prefs ->
             val trimmed = apiKey.trim()
@@ -103,6 +112,7 @@ class SettingsStore(private val context: Context) {
         private val USD_RATE_KEY = doublePreferencesKey("usd_rate_rub")
         private val EUR_RATE_KEY = doublePreferencesKey("eur_rate_rub")
         private val DARK_THEME_KEY = booleanPreferencesKey("dark_theme")
+        private val LANGUAGE_KEY = stringPreferencesKey("app_language")
     }
 }
 
