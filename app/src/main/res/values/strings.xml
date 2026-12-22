@@ -101,5 +101,3 @@
     <string name="insight_strong_savings_title">Strong savings rate</string>
     <string name="insight_strong_savings_msg">You\'re keeping %1$.0f%% of your income this month — nudge a goal forward?</string>
 </resources>
-    <string name="app_tagline">Finance &amp; Budget Tracker</string>
-</resources>
