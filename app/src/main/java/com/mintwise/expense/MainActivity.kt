@@ -42,20 +42,24 @@ class MainActivity : ComponentActivity() {
             val darkTheme by app.settings.darkThemeFlow.collectAsState(initial = false)
             val language by app.settings.languageFlow.collectAsState(initial = "ru")
             val baseContext = LocalContext.current
-            val localizedConfig = remember(language, baseContext.resources.configuration) {
+            val localizedConfig = remember(language) {
                 Configuration(baseContext.resources.configuration).apply {
                     setLocale(Locale(language))
                 }
             }
-            val localizedContext = remember(language, baseContext) {
-                baseContext.createConfigurationContext(localizedConfig)
+            remember(language) {
+                @Suppress("DEPRECATION")
+                baseContext.resources.updateConfiguration(
+                    localizedConfig,
+                    baseContext.resources.displayMetrics,
+                )
+                true
             }
             CompositionLocalProvider(
                 LocalConfiguration provides localizedConfig,
-                LocalContext provides localizedContext,
             ) {
                 MintwiseTheme(darkTheme = darkTheme) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
                         AppRoot()
                     }
                 }
