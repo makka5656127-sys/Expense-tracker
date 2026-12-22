@@ -130,7 +130,7 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                                 Column(Modifier.weight(1f)) {
                                     Text(localizedCategory(b.category), style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        stringResource(R.string.budgets_cap_spent, b.amount, actual),
+                                        "${formatMoney(actual, s.currency, s.rubPerUnit)} / ${formatMoney(b.amount, s.currency, s.rubPerUnit)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary,
                                     )
@@ -145,7 +145,7 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                                 Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        stringResource(R.string.budgets_left, remaining),
+                                        formatMoney(remaining, s.currency, s.rubPerUnit),
                                         color = if (remaining < 0) Expense else Income,
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
