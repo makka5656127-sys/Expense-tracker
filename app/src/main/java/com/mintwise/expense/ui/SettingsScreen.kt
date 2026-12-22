@@ -65,6 +65,7 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
     val autoCapture by viewModel.autoCaptureEnabled.collectAsState()
     val allowedPackages by viewModel.allowedPackages.collectAsState()
     val pendingReviews by viewModel.pendingReviews.collectAsState()
+    val notifLogs by viewModel.notifLogs.collectAsState()
     val isRu = activeLanguage == "ru"
     val savedKey by viewModel.apiKey.collectAsState()
     val savedBaseUrl by viewModel.baseUrl.collectAsState()
@@ -184,6 +185,13 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                         onCheckedChange = { viewModel.setAutoCaptureEnabled(it) },
                     )
                 }
+                OutlinedTextField(
+                    value = appSearch,
+                    onValueChange = { appSearch = it },
+                    label = { Text(if (isRu) "Поиск приложения" else "Search app") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedButton(
                     onClick = { showAppPicker = !showAppPicker },
                     modifier = Modifier.fillMaxWidth(),
@@ -197,16 +205,9 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                         },
                     )
                 }
-                if (showAppPicker) {
-                    OutlinedTextField(
-                        value = appSearch,
-                        onValueChange = { appSearch = it },
-                        label = { Text(if (isRu) "Поиск приложения" else "Search app") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                if (appSearch.isNotBlank() || showAppPicker) {
                     val query = appSearch.trim().lowercase()
-                    val filteredApps = installedApps
+                    val filteredAll = installedApps
                         .filter { (label, pkg) ->
                             query.isEmpty() || label.lowercase().contains(query) || pkg.lowercase().contains(query)
                         }
@@ -214,6 +215,7 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                             compareByDescending<Pair<String, String>> { it.second in allowedPackages }
                                 .thenBy { it.first.lowercase() },
                         )
+                    val filteredApps = if (query.isEmpty()) filteredAll.take(25) else filteredAll
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         filteredApps.forEach { (label, pkg) ->
                             val checked = pkg in allowedPackages
@@ -235,6 +237,31 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                                 }
                             }
                         }
+                    }
+                }
+                HorizontalDivider()
+                Text(
+                    if (isRu) "Последние события уведомлений" else "Recent notification events",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                if (notifLogs.isEmpty()) {
+                    Text(
+                        "Пока ни одного уведомления от выбранных приложений не получено",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        notifLogs.forEach { entry ->
+                            Text(
+                                entry,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                    OutlinedButton(onClick = { viewModel.clearNotifLogs() }) {
+                        Text(if (isRu) "Очистить лог" else "Clear log")
                     }
                 }
             }
