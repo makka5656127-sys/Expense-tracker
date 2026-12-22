@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agentic</string>
+    <string name="app_tagline">Финансы и учёт бюджета</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_oracle">Оракул</string>
+    <string name="nav_budgets">Бюджеты</string>
+    <string name="nav_ledger">Журнал</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Common actions -->
+    <string name="action_save">Сохранить</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_remove">удалить</string>
+    <string name="action_reset_defaults">Сбросить</string>
+    <string name="action_speak">Говорить</string>
+    <string name="action_send">Отправить</string>
+
+    <!-- Categories -->
+    <string name="category_food">Еда</string>
+    <string name="category_transport">Транспорт</string>
+    <string name="category_entertainment">Развлечения</string>
+    <string name="category_bills">Счета</string>
+    <string name="category_shopping">Покупки</string>
+    <string name="category_utilities">Коммуналка</string>
+    <string name="category_health">Здоровье</string>
+    <string name="category_travel">Путешествия</string>
+    <string name="category_subscriptions">Подписки</string>
+    <string name="category_income">Доход</string>
+    <string name="category_misc">Разное</string>
+
+    <!-- Ledger / Transactions -->
+    <string name="ledger_title">Журнал</string>
+    <string name="ledger_empty">Операций пока нет.</string>
+
+    <!-- Budgets -->
+    <string name="budgets_title">Ежемесячные бюджеты</string>
+    <string name="budgets_subtitle">Задайте лимиты здесь или скажите агенту (например: «поставь бюджет на развлечения 150»).</string>
+    <string name="budgets_add_or_update">Добавить или обновить</string>
+    <string name="budgets_category_label">Категория (Еда, Счета…)</string>
+    <string name="budgets_monthly_cap">Лимит на месяц</string>
+    <string name="budgets_note_label">Заметка (необязательно)</string>
+    <string name="budgets_save">Сохранить бюджет</string>
+    <string name="budgets_month_title">Бюджеты за %1$s</string>
+    <string name="budgets_empty">Бюджеты не заданы.</string>
+    <string name="budgets_cap_spent">Лимит %1$.2f · потрачено %2$.2f</string>
+    <string name="budgets_left">Осталось %1$.2f</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_api_key_title">API-ключ Qwen</string>
+    <string name="settings_api_key_desc">Вставьте ваш API-ключ Alibaba Cloud Model Studio. Он передаётся в заголовке Authorization: Bearer на указанный OpenAI-совместимый эндпоинт и хранится локально в DataStore приложения (без шифрования) — подходит только для личных тестовых сборок.</string>
+    <string name="settings_api_key_label">API-ключ</string>
+    <string name="settings_saved">Сохранено.</string>
+    <string name="settings_active_key">Активный ключ: %1$s… (%2$d симв.)</string>
+    <string name="settings_no_api_key">API-ключ не задан — агент не отвечает, пока вы его не добавите.</string>
+    <string name="settings_endpoint_title">Эндпоинт и модель</string>
+    <string name="settings_endpoint_desc">Региональный OpenAI-совместимый Base URL сервиса Alibaba Cloud Model Studio. Клиент автоматически добавляет /chat/completions, если он отсутствует.</string>
+    <string name="settings_base_url_label">Base URL</string>
+    <string name="settings_model_id_label">ID модели</string>
+    <string name="settings_endpoint_saved">Настройки эндпоинта сохранены.</string>
+    <string name="settings_about_title">О приложении</string>
+    <string name="settings_about_desc">Agentic записывает расходы, доходы, бюджеты, цели и счета с помощью ИИ-агента (Alibaba Qwen / OpenAI-совместимый API), который вызывает инструменты для работы с локальной базой данных SQLite. Все данные хранятся на этом устройстве.</string>
+    <string name="settings_about_meta">Модель: %1$s  ·  Эндпоинт: %2$s</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting">Добрый день,</string>
+    <string name="dashboard_subtitle">вот ваш финансовый обзор</string>
+    <string name="stat_balance">Баланс</string>
+    <string name="stat_spent">Потрачено</string>
+    <string name="stat_income">Доход</string>
+    <string name="stat_savings_rate">Норма сбережений</string>
+    <string name="dashboard_expenses_by_category">Расходы по категориям</string>
+    <string name="dashboard_budget_vs_actual">Бюджет и факт</string>
+    <string name="dashboard_no_budgets">Бюджетов пока нет. Попросите агента: «поставь бюджет на еду 400».</string>
+    <string name="dashboard_voice_prompt">Говорите с Agentic</string>
+    <string name="dashboard_no_speech_recognizer">На этом устройстве недоступно распознавание речи.</string>
+    <string name="dashboard_agent_subtitle">ваш финансовый агент</string>
+    <string name="dashboard_agent_welcome">Привет! Я анализирую, планирую и помогаю экономить с умом. Напишите что угодно — «потратил 38 на суши», «поставь бюджет на еду 400», «добавь цель Поездка в Европу 4000».</string>
+    <string name="dashboard_no_key_warning">API-ключ Qwen не сохранён. Добавьте его в Настройках.</string>
+    <string name="dashboard_ask_placeholder">Спросите что угодно…</string>
+    <string name="dashboard_agent_error">Ошибка агента: %1$s</string>
+    <string name="dashboard_insights_title">Советы для вас</string>
+    <string name="dashboard_bills_title">Предстоящие счета</string>
+    <string name="dashboard_bills_empty">Предстоящих счетов нет. Попросите: «добавь счёт за электричество 1800 до 2026-06-01».</string>
+    <string name="dashboard_bill_due">Срок %1$s</string>
+    <string name="dashboard_bill_recurring"> · регулярный</string>
+    <string name="dashboard_bill_paid">Оплачен</string>
+    <string name="dashboard_goals_title">Финансовые цели</string>
+    <string name="dashboard_goals_empty">Целей пока нет. Попробуйте: «добавь цель Поездка в Европу 4000 к 2027-06».</string>
+    <string name="dashboard_goal_progress">%1$s из %2$s</string>
+    <string name="dashboard_goal_deadline"> · до %1$s</string>
+    <string name="dashboard_recent_transactions">Последние операции</string>
+    <string name="insight_over_budget_title">Превышен бюджет: %1$s</string>
+    <string name="insight_over_budget_msg">Потрачено %1$s при лимите %2$s — превышение на %3$s.</string>
+    <string name="insight_set_cap_title">Задать лимит для «%1$s»?</string>
+    <string name="insight_set_cap_msg">Вы потратили %1$s в категории «%2$s» в этом месяце без заданного бюджета.</string>
+    <string name="insight_bill_due_title">Срок оплаты счёта: %1$s</string>
+    <string name="insight_bill_due_msg">%1$s к оплате до %2$s.</string>
+    <string name="insight_strong_savings_title">Отличная норма сбережений</string>
+    <string name="insight_strong_savings_msg">Вы сохраняете %1$.0f%% дохода в этом месяце — может, пополнить цель?</string>
+</resources>
