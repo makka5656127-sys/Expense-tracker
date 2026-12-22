@@ -141,6 +141,27 @@ class SettingsStore(private val context: Context) {
         parsePendingReviews(prefs[PENDING_REVIEWS_KEY])
     }
 
+    val notifLogsFlow: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        prefs[NOTIF_LOGS_KEY]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    suspend fun addNotifLog(entry: String) {
+        val cleaned = entry.replace("\n", " ").trim()
+        if (cleaned.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val current = prefs[NOTIF_LOGS_KEY]
+                ?.split("\n")
+                ?.filter { it.isNotBlank() }
+                ?: emptyList()
+            val updated = (listOf(cleaned) + current).take(15)
+            prefs[NOTIF_LOGS_KEY] = updated.joinToString("\n")
+        }
+    }
+
+    suspend fun clearNotifLogs() {
+        context.dataStore.edit { it.remove(NOTIF_LOGS_KEY) }
+    }
+
     suspend fun setAutoCaptureEnabled(enabled: Boolean) {
         context.dataStore.edit { it[AUTO_CAPTURE_KEY] = enabled }
     }
@@ -245,6 +266,7 @@ class SettingsStore(private val context: Context) {
         private val ALLOWED_PACKAGES_KEY = stringSetPreferencesKey("allowed_notification_packages")
         private val PROCESSED_HASHES_KEY = stringPreferencesKey("processed_notification_hashes")
         private val PENDING_REVIEWS_KEY = stringPreferencesKey("pending_review_txs")
+        private val NOTIF_LOGS_KEY = stringPreferencesKey("notif_diag_logs")
     }
 }
 
