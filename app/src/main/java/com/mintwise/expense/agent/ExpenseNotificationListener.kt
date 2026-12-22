@@ -29,16 +29,15 @@ class ExpenseNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        val body = bigText.ifBlank { text }
-        val combined = "$title $body".trim()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        val body = if (bigText.length >= text.length) bigText else text
+        val combined = "$title $body $subText".trim()
         if (combined.isBlank()) return
 
-        // Quick filter: skip messages without digits or containing 2FA/OTP/password keywords.
-        if (!combined.any { it.isDigit() }) return
-        val lower = combined.lowercase(Locale.ROOT)
-        if (IGNORED_KEYWORDS.any { lower.contains(it) }) return
-
         scope.launch {
+            val postDate = Date(sbn.postTime)
+            val time = SimpleDateFormat("HH:mm", Locale.US).format(postDate)
+            val appName = resolveAppName(sbn.packageName)
             try {
                 val enabled = app.settings.autoCaptureEnabledFlow.first()
                 if (!enabled) return@launch
@@ -46,19 +45,30 @@ class ExpenseNotificationListener : NotificationListenerService() {
                 val allowedPackages = app.settings.allowedPackagesFlow.first()
                 if (sbn.packageName !in allowedPackages) return@launch
 
-                val fingerprint = "${sbn.packageName}|${title.trim().lowercase(Locale.ROOT)}|${text.trim().lowercase(Locale.ROOT)}|${sbn.postTime / 120_000L}"
-                if (app.settings.isDuplicateAndMark(fingerprint)) return@launch
+                // Quick filter: skip messages without digits or containing 2FA/OTP/password keywords.
+                if (!combined.any { it.isDigit() }) {
+                    app.settings.addNotifLog("$time · $appName · пропуск (нет цифр)")
+                    return@launch
+                }
+                val lower = combined.lowercase(Locale.ROOT)
+                if (IGNORED_KEYWORDS.any { lower.contains(it) }) {
+                    app.settings.addNotifLog("$time · $appName · пропуск (код/безопасность)")
+                    return@launch
+                }
+
+                val fingerprint = "${sbn.packageName}|${title.trim().lowercase(Locale.ROOT)}|${body.trim().lowercase(Locale.ROOT)}|${sbn.postTime / 120_000L}"
+                if (app.settings.isDuplicateAndMark(fingerprint)) {
+                    app.settings.addNotifLog("$time · $appName · дубль")
+                    return@launch
+                }
 
                 val apiKey = app.settings.apiKeyFlow.first().orEmpty()
                 val baseUrl = app.settings.baseUrlFlow.first()
                 val model = app.settings.modelFlow.first()
-                val appName = resolveAppName(sbn.packageName)
 
-                val postDate = Date(sbn.postTime)
                 val occurredOn = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(postDate)
-                val occurredTime = SimpleDateFormat("HH:mm", Locale.US).format(postDate)
 
-                app.agent.processNotification(
+                val status = app.agent.processNotification(
                     apiKey = apiKey,
                     baseUrl = baseUrl,
                     model = model,
@@ -67,10 +77,11 @@ class ExpenseNotificationListener : NotificationListenerService() {
                     title = title,
                     body = body,
                     occurredOn = occurredOn,
-                    occurredTime = occurredTime,
+                    occurredTime = time,
                 )
-            } catch (_: Exception) {
-                // Keep listener alive on transient errors.
+                app.settings.addNotifLog("$time · $appName · $status: ${combined.take(45)}")
+            } catch (e: Exception) {
+                app.settings.addNotifLog("$time · $appName · ошибка: ${e.message?.take(60) ?: "unknown"}")
             }
         }
     }
