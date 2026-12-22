@@ -58,9 +58,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import com.mintwise.expense.R
 import com.mintwise.expense.ui.theme.Expense
 import com.mintwise.expense.ui.theme.ExpenseSoft
 import com.mintwise.expense.ui.theme.Income
@@ -105,9 +107,15 @@ private fun GreetingHeader(month: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text("Good day,", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            Text("here is your financial overview",
-                style = MaterialTheme.typography.displayLarge)
+            Text(
+                stringResource(R.string.dashboard_greeting),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+            Text(
+                stringResource(R.string.dashboard_subtitle),
+                style = MaterialTheme.typography.displayLarge,
+            )
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -127,8 +135,11 @@ private fun GreetingHeader(month: String) {
                 .background(Indigo),
             contentAlignment = Alignment.Center,
         ) {
-            Text("A", color = Color.White,
-                style = MaterialTheme.typography.titleLarge)
+            Text(
+                "A",
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+            )
         }
     }
 }
@@ -140,7 +151,7 @@ private fun TopStats(state: DashboardState) {
             icon = Icons.Outlined.AccountBalanceWallet,
             iconTint = Indigo,
             iconBg = IndigoSoft,
-            label = "Balance",
+            label = stringResource(R.string.stat_balance),
             value = formatMoney(state.funds.firstOrNull()?.balance ?: 0.0, state.currency, state.rubPerUnit),
             modifier = Modifier.weight(1f),
         )
@@ -148,7 +159,7 @@ private fun TopStats(state: DashboardState) {
             icon = Icons.Outlined.TrendingDown,
             iconTint = Expense,
             iconBg = ExpenseSoft,
-            label = "Spent",
+            label = stringResource(R.string.stat_spent),
             value = formatMoney(state.summary.expense, state.currency, state.rubPerUnit),
             modifier = Modifier.weight(1f),
         )
@@ -158,7 +169,7 @@ private fun TopStats(state: DashboardState) {
             icon = Icons.Outlined.TrendingUp,
             iconTint = Income,
             iconBg = IncomeSoft,
-            label = "Income",
+            label = stringResource(R.string.stat_income),
             value = formatMoney(state.summary.income, state.currency, state.rubPerUnit),
             modifier = Modifier.weight(1f),
         )
@@ -169,7 +180,7 @@ private fun TopStats(state: DashboardState) {
             icon = Icons.Outlined.Bolt,
             iconTint = Warn,
             iconBg = WarnSoft,
-            label = "Savings Rate",
+            label = stringResource(R.string.stat_savings_rate),
             value = "%.0f%%".format(rate),
             modifier = Modifier.weight(1f),
         )
@@ -208,16 +219,21 @@ private fun StatTile(
 
 @Composable
 private fun CategoryBreakdownCard(state: DashboardState) {
-    SectionCard(title = "Expenses by Category") {
-        CategoryDonut(totals = state.spent, centerLabel = state.month, currency = state.currency, rubPerUnit = state.rubPerUnit)
+    SectionCard(title = stringResource(R.string.dashboard_expenses_by_category)) {
+        CategoryDonut(
+            totals = state.spent,
+            centerLabel = state.month,
+            currency = state.currency,
+            rubPerUnit = state.rubPerUnit,
+        )
     }
 }
 
 @Composable
 private fun BudgetVsActualCard(state: DashboardState) {
-    SectionCard(title = "Budget vs Actual") {
+    SectionCard(title = stringResource(R.string.dashboard_budget_vs_actual)) {
         if (state.budgets.isEmpty()) {
-            HintText("No budgets yet. Ask the agent: \"set food budget to 400\".")
+            HintText(stringResource(R.string.dashboard_no_budgets))
         } else {
             state.budgets.forEach { b ->
                 val actual = state.spent[b.category] ?: 0.0
@@ -228,7 +244,7 @@ private fun BudgetVsActualCard(state: DashboardState) {
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(b.category, style = MaterialTheme.typography.bodyMedium)
+                        Text(localizedCategory(b.category), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "${formatMoney(actual, state.currency, state.rubPerUnit)} / ${formatMoney(b.amount, state.currency, state.rubPerUnit)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -314,22 +330,20 @@ private fun AgentChatCard(
                 Column {
                     Text("Agentic", style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Text(
-                        "your financial agent",
+                        stringResource(R.string.dashboard_agent_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.8f),
                     )
                 }
             }
             Text(
-                "Hi! I analyze, plan, and help you save smartly. Tell me anything — " +
-                    "\"spent 38 on sushi\", \"set food budget to 400\", " +
-                    "\"add Europe Trip goal 4000\".",
+                stringResource(R.string.dashboard_agent_welcome),
                 color = Color.White.copy(alpha = 0.9f),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (!hasToken) {
                 Text(
-                    "No Qwen API key saved. Add one under Settings.",
+                    stringResource(R.string.dashboard_no_key_warning),
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -346,7 +360,7 @@ private fun AgentChatCard(
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
-                        placeholder = { Text("Ask anything…") },
+                        placeholder = { Text(stringResource(R.string.dashboard_ask_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -416,7 +430,7 @@ private fun AgentChatCard(
 private fun AgentInsightsCard(state: DashboardState) {
     val insights = computeInsights(state)
     if (insights.isEmpty()) return
-    SectionCard(title = "Insights for you") {
+    SectionCard(title = stringResource(R.string.dashboard_insights_title)) {
         insights.forEach { insight ->
             Row(
                 modifier = Modifier
@@ -431,8 +445,12 @@ private fun AgentInsightsCard(state: DashboardState) {
                         .background(insight.bg),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(insight.icon, contentDescription = null, tint = insight.tint,
-                        modifier = Modifier.size(16.dp))
+                    Icon(
+                        insight.icon,
+                        contentDescription = null,
+                        tint = insight.tint,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
@@ -450,9 +468,9 @@ private fun AgentInsightsCard(state: DashboardState) {
 
 @Composable
 private fun UpcomingBillsCard(state: DashboardState, onPaid: (Long) -> Unit) {
-    SectionCard(title = "Upcoming Bills") {
+    SectionCard(title = stringResource(R.string.dashboard_bills_title)) {
         if (state.bills.isEmpty()) {
-            HintText("No upcoming bills tracked. Ask: \"add electricity bill 1800 due 2026-06-01\".")
+            HintText(stringResource(R.string.dashboard_bills_empty))
         } else {
             state.bills.take(5).forEach { bill ->
                 Row(
@@ -468,8 +486,12 @@ private fun UpcomingBillsCard(state: DashboardState, onPaid: (Long) -> Unit) {
                             .background(IndigoSoft),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.Receipt, contentDescription = null,
-                            tint = IndigoDeep, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Outlined.Receipt,
+                            contentDescription = null,
+                            tint = IndigoDeep,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -480,7 +502,10 @@ private fun UpcomingBillsCard(state: DashboardState, onPaid: (Long) -> Unit) {
                             color = TextSecondary,
                         )
                     }
-                    Text(formatMoney(bill.amount, state.currency, state.rubPerUnit), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        formatMoney(bill.amount, state.currency, state.rubPerUnit),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                     Spacer(Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -488,7 +513,7 @@ private fun UpcomingBillsCard(state: DashboardState, onPaid: (Long) -> Unit) {
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)),
                     ) {
                         Text(
-                            "Paid",
+                            stringResource(R.string.dashboard_bill_paid),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier
@@ -504,9 +529,9 @@ private fun UpcomingBillsCard(state: DashboardState, onPaid: (Long) -> Unit) {
 
 @Composable
 private fun GoalsCard(state: DashboardState) {
-    SectionCard(title = "Financial Goals") {
+    SectionCard(title = stringResource(R.string.dashboard_goals_title)) {
         if (state.goals.isEmpty()) {
-            HintText("No goals yet. Try: \"add Europe Trip goal 4000 by 2027-06\".")
+            HintText(stringResource(R.string.dashboard_goals_empty))
         } else {
             state.goals.take(5).forEach { goal ->
                 val pct = if (goal.targetAmount > 0)
@@ -517,8 +542,12 @@ private fun GoalsCard(state: DashboardState) {
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Flag, contentDescription = null, tint = Indigo,
-                            modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Outlined.Flag,
+                            contentDescription = null,
+                            tint = Indigo,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(goal.name, style = MaterialTheme.typography.bodyLarge)
@@ -560,7 +589,7 @@ private fun GoalsCard(state: DashboardState) {
 @Composable
 private fun RecentTransactionsCard(state: DashboardState) {
     if (state.transactions.isEmpty()) return
-    SectionCard(title = "Recent Transactions") {
+    SectionCard(title = stringResource(R.string.dashboard_recent_transactions)) {
         state.transactions.take(6).forEach { tx ->
             Row(
                 Modifier
@@ -585,7 +614,7 @@ private fun RecentTransactionsCard(state: DashboardState) {
                 Column(Modifier.weight(1f)) {
                     Text(tx.description, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "${tx.occurredOn} · ${tx.category}",
+                        "${tx.occurredOn} · ${localizedCategory(tx.category)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
