@@ -27,8 +27,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.mintwise.expense.R
 import com.mintwise.expense.ui.theme.Expense
 import com.mintwise.expense.ui.theme.Income
 import com.mintwise.expense.ui.theme.TextSecondary
@@ -49,9 +51,9 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Monthly Budgets", style = MaterialTheme.typography.displayMedium)
+        Text(stringResource(R.string.budgets_title), style = MaterialTheme.typography.displayMedium)
         Text(
-            "Set caps here, or tell the agent (e.g. \"set entertainment budget to 150\").",
+            stringResource(R.string.budgets_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
         )
@@ -61,18 +63,18 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Add or update", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.budgets_add_or_update), style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Category (Food, Bills…)") },
+                    label = { Text(stringResource(R.string.budgets_category_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Monthly cap") },
+                    label = { Text(stringResource(R.string.budgets_monthly_cap)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -80,7 +82,7 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (optional)") },
+                    label = { Text(stringResource(R.string.budgets_note_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -96,7 +98,7 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Save budget")
+                    Text(stringResource(R.string.budgets_save))
                 }
             }
         }
@@ -107,10 +109,16 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${s.month} budgets", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        stringResource(R.string.budgets_month_title, s.month),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
                     if (s.budgets.isEmpty()) {
-                        Text("No budgets set.", color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.budgets_empty),
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     } else {
                         s.budgets.forEach { b ->
                             val actual = s.spent[b.category] ?: 0.0
@@ -120,9 +128,9 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(b.category, style = MaterialTheme.typography.bodyLarge)
+                                    Text(localizedCategory(b.category), style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Cap %.2f · spent %.2f".format(b.amount, actual),
+                                        stringResource(R.string.budgets_cap_spent, b.amount, actual),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary,
                                     )
@@ -137,12 +145,12 @@ fun BudgetScreen(viewModel: ExpenseViewModel) {
                                 Spacer(Modifier.width(8.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        "%.2f left".format(remaining),
+                                        stringResource(R.string.budgets_left, remaining),
                                         color = if (remaining < 0) Expense else Income,
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
                                     TextButton(onClick = { viewModel.deleteBudget(b.id) }) {
-                                        Text("remove", color = Expense)
+                                        Text(stringResource(R.string.action_remove), color = Expense)
                                     }
                                 }
                             }
