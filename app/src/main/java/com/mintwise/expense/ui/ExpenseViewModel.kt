@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mintwise.expense.MintwiseApp
 import com.mintwise.expense.agent.AgentAction
 import com.mintwise.expense.agent.ExpenseAgent
+import com.mintwise.expense.agent.QwenClient
 import com.mintwise.expense.data.AgentLogEntity
 import com.mintwise.expense.data.AppDatabase
 import com.mintwise.expense.data.BillEntity
@@ -79,9 +80,15 @@ class ExpenseViewModel(
     private val _oracle = MutableStateFlow(OracleState())
     val oracle: StateFlow<OracleState> = _oracle.asStateFlow()
 
-    val token: StateFlow<String> = settings.tokenFlow
+    val apiKey: StateFlow<String> = settings.apiKeyFlow
         .map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
+    val baseUrl: StateFlow<String> = settings.baseUrlFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, QwenClient.DEFAULT_BASE_URL)
+
+    val modelId: StateFlow<String> = settings.modelFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, QwenClient.DEFAULT_MODEL)
 
     val dashboard: StateFlow<DashboardState?> = _month.flatMapLatest { m ->
         val moneyFlow = combine(
@@ -107,7 +114,7 @@ class ExpenseViewModel(
         ) { funds, log, goals, bills ->
             ExtrasSnapshot(funds, log, goals, bills)
         }
-        combine(moneyFlow, extrasFlow, settings.tokenFlow) { money, extras, tok ->
+        combine(moneyFlow, extrasFlow, settings.apiKeyFlow) { money, extras, key ->
             DashboardState(
                 month = m,
                 summary = MonthSummary(
@@ -124,7 +131,7 @@ class ExpenseViewModel(
                 log = extras.log,
                 goals = extras.goals,
                 bills = extras.bills,
-                hasToken = !tok.isNullOrBlank(),
+                hasToken = !key.isNullOrBlank(),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -137,7 +144,12 @@ class ExpenseViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             _oracle.value = OracleState(pending = true)
             try {
-                val result = agent.converse(token.value, trimmed)
+                val result = agent.converse(
+                    apiKey = apiKey.value,
+                    userInput = trimmed,
+                    baseUrl = baseUrl.value,
+                    model = modelId.value,
+                )
                 _oracle.value = OracleState(
                     pending = false,
                     lastReply = result.reply,
@@ -152,12 +164,23 @@ class ExpenseViewModel(
         }
     }
 
-    fun setToken(value: String) {
-        viewModelScope.launch { settings.setToken(value) }
+    fun setApiKey(value: String) {
+        viewModelScope.launch { settings.setApiKey(value) }
     }
 
-    fun clearToken() {
-        viewModelScope.launch { settings.clearToken() }
+    fun clearApiKey() {
+        viewModelScope.launch { settings.clearApiKey() }
+    }
+
+    fun setEndpointConfig(url: String, model: String) {
+        viewModelScope.launch {
+            settings.setBaseUrl(url)
+            settings.setModel(model)
+        }
+    }
+
+    fun resetEndpointDefaults() {
+        viewModelScope.launch { settings.resetEndpointDefaults() }
     }
 
     fun setBudgetManual(category: String, amount: Double, note: String?) {
@@ -183,10 +206,13 @@ class ExpenseViewModel(
     private fun friendlyError(raw: String?): String {
         val msg = raw.orEmpty()
         return when {
-            "429" in msg -> "Hit Claude's rate limit. Wait a moment and try again."
+            "429" in msg -> "Hit Qwen's rate limit. Wait a moment and try again."
             "401" in msg || "403" in msg ->
-                "Claude rejected the token. Check Settings."
-            "529" in msg -> "Anthropic is overloaded. Try again in a few seconds."
+                "Qwen rejected the API key. Check Settings."
+            "404" in msg ->
+                "Endpoint or model not found. Verify Base URL and Model ID in Settings."
+            "500" in msg || "502" in msg || "503" in msg || "504" in msg ->
+                "Qwen API is temporarily unavailable. Try again shortly."
             msg.isBlank() -> "Agent could not be reached."
             else -> msg
         }
