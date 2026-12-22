@@ -133,6 +133,9 @@ class ExpenseViewModel(
     val pendingReviews: StateFlow<List<PendingNotificationTx>> = settings.pendingReviewsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val notifLogs: StateFlow<List<String>> = settings.notifLogsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val archiveTransactions: StateFlow<List<TransactionEntity>> = combine(
         _archiveMode,
         _selectedDate,
@@ -299,6 +302,10 @@ class ExpenseViewModel(
 
     fun toggleAllowedPackage(pkg: String) {
         viewModelScope.launch { settings.toggleAllowedPackage(pkg) }
+    }
+
+    fun clearNotifLogs() {
+        viewModelScope.launch { settings.clearNotifLogs() }
     }
 
     fun approvePendingReview(item: PendingNotificationTx) {
