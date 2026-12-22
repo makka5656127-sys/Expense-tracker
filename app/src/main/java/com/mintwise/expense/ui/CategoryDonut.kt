@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.mintwise.expense.data.AppCurrency
 import com.mintwise.expense.ui.theme.CategoryColors
 import com.mintwise.expense.ui.theme.TextSecondary
 
@@ -30,6 +31,8 @@ fun CategoryDonut(
     totals: Map<String, Double>,
     modifier: Modifier = Modifier,
     centerLabel: String = "Total",
+    currency: AppCurrency = AppCurrency.RUB,
+    rubPerUnit: Double = 1.0,
 ) {
     val sum = totals.values.sum()
     val entries = totals.entries.sortedByDescending { it.value }
@@ -82,7 +85,7 @@ fun CategoryDonut(
                     color = TextSecondary,
                 )
                 Text(
-                    formatAmount(sum),
+                    formatMoney(sum, currency, rubPerUnit),
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
@@ -116,7 +119,7 @@ fun CategoryDonut(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            formatAmount(entry.value),
+                            formatMoney(entry.value, currency, rubPerUnit),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -128,3 +131,15 @@ fun CategoryDonut(
 
 internal fun formatAmount(value: Double): String =
     if (value >= 1000) "%,.0f".format(value) else "%,.2f".format(value)
+
+internal fun formatMoney(
+    valueInRub: Double,
+    currency: AppCurrency,
+    rubPerUnit: Double = 1.0,
+): String {
+    val rate = if (rubPerUnit > 0.0) rubPerUnit else 1.0
+    val converted = valueInRub / rate
+    val absVal = kotlin.math.abs(converted)
+    val formatted = if (absVal >= 1000) "%,.0f".format(converted) else "%,.2f".format(converted)
+    return "$formatted ${currency.symbol}"
+}
