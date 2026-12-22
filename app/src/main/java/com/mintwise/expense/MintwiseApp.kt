@@ -1,8 +1,8 @@
 package com.mintwise.expense
 
 import android.app.Application
-import com.mintwise.expense.agent.AnthropicClient
 import com.mintwise.expense.agent.ExpenseAgent
+import com.mintwise.expense.agent.QwenClient
 import com.mintwise.expense.data.AppDatabase
 import com.mintwise.expense.data.ExpenseRepository
 import com.mintwise.expense.data.SettingsStore
@@ -27,7 +27,7 @@ class MintwiseApp : Application() {
         val db = AppDatabase.get(this)
         repository = ExpenseRepository(db)
         settings = SettingsStore(this)
-        agent = ExpenseAgent(repository, AnthropicClient())
+        agent = ExpenseAgent(repository, QwenClient())
         scope.launch { repository.ensureDefaultFund() }
     }
 
