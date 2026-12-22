@@ -19,20 +19,25 @@ data class AgentReply(val reply: String, val actions: List<AgentAction>)
 data class AgentAction(val tool: String, val input: JsonObject, val result: JsonObject)
 
 /**
- * MINTwise — the Claude tool-use loop. Receives free-form user input, calls
- * the four expense tools as needed, returns a short reply and the list of
+ * MINTwise — the Qwen tool-calling loop. Receives free-form user input, calls
+ * the expense tools as needed, returns a short reply and the list of
  * actions taken (so the UI can show "recorded expense 38 · Food" etc).
  */
 class ExpenseAgent(
     private val repo: ExpenseRepository,
-    private val client: AnthropicClient = AnthropicClient(),
-    private val model: String = AnthropicClient.DEFAULT_MODEL,
+    private val client: QwenClient = QwenClient(),
+    private val model: String = QwenClient.DEFAULT_MODEL,
 ) {
 
-    suspend fun converse(token: String, userInput: String): AgentReply {
-        if (token.isBlank()) {
+    suspend fun converse(
+        apiKey: String,
+        userInput: String,
+        baseUrl: String = QwenClient.DEFAULT_BASE_URL,
+        model: String = this.model,
+    ): AgentReply {
+        if (apiKey.isBlank()) {
             return AgentReply(
-                reply = "Set your Claude token in Settings to wake the Oracle.",
+                reply = "Set your Qwen API key in Settings to wake the Oracle.",
                 actions = emptyList(),
             )
         }
@@ -50,41 +55,46 @@ class ExpenseAgent(
         val actions = mutableListOf<AgentAction>()
 
         repeat(MAX_TURNS) {
-            val response = client.messages(
-                token = token,
+            val response = client.chatCompletions(
+                apiKey = apiKey,
                 model = model,
-                maxTokens = 512,
+                maxTokens = QwenClient.DEFAULT_MAX_TOKENS,
                 system = SYSTEM_PROMPT,
                 tools = TOOLS,
                 messages = JsonArray(messages),
+                baseUrl = baseUrl,
             )
 
-            val stopReason = response["stop_reason"]?.asString()
-            val content = response["content"]?.jsonArray ?: buildJsonArray { }
+            val choice = response["choices"]?.jsonArray?.firstOrNull()?.jsonObject
+            val message = choice?.get("message")?.jsonObject
+            val toolCalls = message?.get("tool_calls")?.jsonArray
 
-            if (stopReason == "tool_use") {
-                messages.add(assistantContentMessage(content))
-                val toolResults = mutableListOf<JsonObject>()
-                for (block in content) {
-                    val obj = block.jsonObject
-                    if (obj["type"]?.asString() != "tool_use") continue
+            if (!toolCalls.isNullOrEmpty()) {
+                messages.add(assistantToolCallsMessage(message["content"], toolCalls))
+                for (call in toolCalls) {
+                    val obj = call.jsonObject
                     val id = obj["id"]?.asString() ?: continue
-                    val name = obj["name"]?.asString() ?: continue
-                    val input = obj["input"]?.jsonObject ?: JsonObject(emptyMap())
+                    val fn = obj["function"]?.jsonObject ?: continue
+                    val name = fn["name"]?.asString() ?: continue
+                    val argsRaw = fn["arguments"]?.asString().orEmpty()
+                    val input = if (argsRaw.isBlank()) {
+                        JsonObject(emptyMap())
+                    } else {
+                        runCatching { QwenClient.jsonCodec.parseToJsonElement(argsRaw).jsonObject }
+                            .getOrElse { JsonObject(emptyMap()) }
+                    }
                     val result = executeTool(name, input)
                     actions.add(AgentAction(name, input, result))
-                    toolResults.add(toolResultBlock(id, result.toString()))
+                    messages.add(toolResultMessage(id, result.toString()))
                 }
-                messages.add(userToolResults(toolResults))
                 return@repeat
             }
 
-            // end_turn or unknown — pull text and return.
-            val text = content
-                .filter { it.jsonObject["type"]?.asString() == "text" }
-                .joinToString(separator = "") { it.jsonObject["text"]?.asString().orEmpty() }
-                .trim()
-                .ifEmpty { "Done." }
+            // No tool calls — pull assistant text and return.
+            val text = message?.get("content")?.asString()
+                ?.trim()
+                ?.ifEmpty { "Done." }
+                ?: "Done."
 
             val actionsJson = if (actions.isEmpty()) null
                 else buildJsonArray { actions.forEach { a ->
@@ -244,12 +254,8 @@ class ExpenseAgent(
     }
 
     companion object {
-        // Cap the agent loop. Typical flow finishes in 2 turns (call tool → narrate
-        // result). 3 covers compound inputs without enabling runaway loops.
         private const val MAX_TURNS = 3
 
-        // Kept terse on purpose — every char is billed input tokens that recur on
-        // every turn of the loop. Personality lives in 'Be brief.' + 'No emojis.'
         private val SYSTEM_PROMPT = """
             You are Agentic, a financial assistant. Call tools to record or read
             data, then reply in ONE sentence.
@@ -267,7 +273,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "record_transaction",
                 description = "Record one expense or income. Call once per item.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("amount", buildJsonObject {
@@ -299,7 +305,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "set_budget",
                 description = "Create or update a monthly budget allocation for a category.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("category", buildJsonObject { put("type", "string") })
@@ -316,7 +322,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "list_transactions",
                 description = "Return recent transactions for inspection.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("month", buildJsonObject { put("type", "string") })
@@ -327,7 +333,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "get_summary",
                 description = "Totals (income, expense, net, per-category) + budgets for a month.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("month", buildJsonObject { put("type", "string") })
@@ -337,7 +343,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "set_goal",
                 description = "Create or update a savings goal (e.g. Europe Trip, Emergency Fund).",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("name", buildJsonObject { put("type", "string") })
@@ -358,7 +364,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "add_goal_progress",
                 description = "Add to the saved amount of an existing goal.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("name", buildJsonObject { put("type", "string") })
@@ -370,7 +376,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "list_goals",
                 description = "List all savings goals with target and saved amount.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject { })
                 },
@@ -378,7 +384,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "add_bill",
                 description = "Add a recurring or one-off upcoming bill with a due date.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject {
                         put("name", buildJsonObject { put("type", "string") })
@@ -398,7 +404,7 @@ class ExpenseAgent(
             add(toolDefinition(
                 name = "list_bills",
                 description = "List upcoming unpaid bills sorted by due date.",
-                schema = buildJsonObject {
+                parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject { })
                 },
