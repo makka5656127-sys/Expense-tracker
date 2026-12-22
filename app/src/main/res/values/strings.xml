@@ -2,4 +2,104 @@
 <resources>
     <string name="app_name">Agentic</string>
     <string name="app_tagline">Finance &amp; Budget Tracker</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_oracle">Oracle</string>
+    <string name="nav_budgets">Budgets</string>
+    <string name="nav_ledger">Ledger</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common actions -->
+    <string name="action_save">Save</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_remove">remove</string>
+    <string name="action_reset_defaults">Reset defaults</string>
+    <string name="action_speak">Speak</string>
+    <string name="action_send">Send</string>
+
+    <!-- Categories -->
+    <string name="category_food">Food</string>
+    <string name="category_transport">Transport</string>
+    <string name="category_entertainment">Entertainment</string>
+    <string name="category_bills">Bills</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_utilities">Utilities</string>
+    <string name="category_health">Health</string>
+    <string name="category_travel">Travel</string>
+    <string name="category_subscriptions">Subscriptions</string>
+    <string name="category_income">Income</string>
+    <string name="category_misc">Misc</string>
+
+    <!-- Ledger / Transactions -->
+    <string name="ledger_title">Ledger</string>
+    <string name="ledger_empty">No transactions yet.</string>
+
+    <!-- Budgets -->
+    <string name="budgets_title">Monthly Budgets</string>
+    <string name="budgets_subtitle">Set caps here, or tell the agent (e.g. \"set entertainment budget to 150\").</string>
+    <string name="budgets_add_or_update">Add or update</string>
+    <string name="budgets_category_label">Category (Food, Bills…)</string>
+    <string name="budgets_monthly_cap">Monthly cap</string>
+    <string name="budgets_note_label">Note (optional)</string>
+    <string name="budgets_save">Save budget</string>
+    <string name="budgets_month_title">%1$s budgets</string>
+    <string name="budgets_empty">No budgets set.</string>
+    <string name="budgets_cap_spent">Cap %1$.2f · spent %2$.2f</string>
+    <string name="budgets_left">%1$.2f left</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_api_key_title">Qwen API Key</string>
+    <string name="settings_api_key_desc">Paste your Alibaba Cloud Model Studio API key. Sent as Authorization: Bearer to the configured OpenAI-compatible endpoint. Stored locally in app-private DataStore (unencrypted) — suitable for personal test builds only.</string>
+    <string name="settings_api_key_label">API Key</string>
+    <string name="settings_saved">Saved.</string>
+    <string name="settings_active_key">Active key: %1$s… (%2$d chars)</string>
+    <string name="settings_no_api_key">No API key set — the agent stays silent until you add one.</string>
+    <string name="settings_endpoint_title">Endpoint &amp; Model</string>
+    <string name="settings_endpoint_desc">Regional Alibaba Cloud Model Studio OpenAI-compatible Base URL. The client appends /chat/completions automatically if omitted.</string>
+    <string name="settings_base_url_label">Base URL</string>
+    <string name="settings_model_id_label">Model ID</string>
+    <string name="settings_endpoint_saved">Endpoint settings saved.</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_desc">Agentic records expenses, income, budgets, goals, and bills via an LLM agent (Alibaba Qwen / OpenAI-compatible API) that calls tools to mutate a local SQLite database. All data lives on this device.</string>
+    <string name="settings_about_meta">Model: %1$s  ·  Endpoint: %2$s</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting">Good day,</string>
+    <string name="dashboard_subtitle">here is your financial overview</string>
+    <string name="stat_balance">Balance</string>
+    <string name="stat_spent">Spent</string>
+    <string name="stat_income">Income</string>
+    <string name="stat_savings_rate">Savings Rate</string>
+    <string name="dashboard_expenses_by_category">Expenses by Category</string>
+    <string name="dashboard_budget_vs_actual">Budget vs Actual</string>
+    <string name="dashboard_no_budgets">No budgets yet. Ask the agent: \"set food budget to 400\".</string>
+    <string name="dashboard_voice_prompt">Speak to Agentic</string>
+    <string name="dashboard_no_speech_recognizer">No speech recognizer available on this device.</string>
+    <string name="dashboard_agent_subtitle">your financial agent</string>
+    <string name="dashboard_agent_welcome">Hi! I analyze, plan, and help you save smartly. Tell me anything — \"spent 38 on sushi\", \"set food budget to 400\", \"add Europe Trip goal 4000\".</string>
+    <string name="dashboard_no_key_warning">No Qwen API key saved. Add one under Settings.</string>
+    <string name="dashboard_ask_placeholder">Ask anything…</string>
+    <string name="dashboard_agent_error">Agent error: %1$s</string>
+    <string name="dashboard_insights_title">Insights for you</string>
+    <string name="dashboard_bills_title">Upcoming Bills</string>
+    <string name="dashboard_bills_empty">No upcoming bills tracked. Ask: \"add electricity bill 1800 due 2026-06-01\".</string>
+    <string name="dashboard_bill_due">Due %1$s</string>
+    <string name="dashboard_bill_recurring"> · recurring</string>
+    <string name="dashboard_bill_paid">Paid</string>
+    <string name="dashboard_goals_title">Financial Goals</string>
+    <string name="dashboard_goals_empty">No goals yet. Try: \"add Europe Trip goal 4000 by 2027-06\".</string>
+    <string name="dashboard_goal_progress">%1$s of %2$s</string>
+    <string name="dashboard_goal_deadline"> · by %1$s</string>
+    <string name="dashboard_recent_transactions">Recent Transactions</string>
+    <string name="insight_over_budget_title">Over budget on %1$s</string>
+    <string name="insight_over_budget_msg">Spent %1$s against a cap of %2$s — %3$s over.</string>
+    <string name="insight_set_cap_title">Set a cap on %1$s?</string>
+    <string name="insight_set_cap_msg">You spent %1$s on %2$s this month with no budget set.</string>
+    <string name="insight_bill_due_title">Bill due: %1$s</string>
+    <string name="insight_bill_due_msg">%1$s due on %2$s.</string>
+    <string name="insight_strong_savings_title">Strong savings rate</string>
+    <string name="insight_strong_savings_msg">You\'re keeping %1$.0f%% of your income this month — nudge a goal forward?</string>
+</resources>
+    <string name="app_tagline">Finance &amp; Budget Tracker</string>
 </resources>
