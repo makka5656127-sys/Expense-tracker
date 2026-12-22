@@ -1,0 +1,111 @@
+package com.mintwise.expense.agent
+
+import android.app.Notification
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import com.mintwise.expense.MintwiseApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class ExpenseNotificationListener : NotificationListenerService() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName == packageName) return
+
+        val app = applicationContext as? MintwiseApp ?: return
+        val extras = sbn.notification.extras ?: return
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        val body = bigText.ifBlank { text }
+        val combined = "$title $body".trim()
+        if (combined.isBlank()) return
+
+        // Quick filter: skip messages without digits or containing 2FA/OTP/password keywords.
+        if (!combined.any { it.isDigit() }) return
+        val lower = combined.lowercase(Locale.ROOT)
+        if (IGNORED_KEYWORDS.any { lower.contains(it) }) return
+
+        scope.launch {
+            try {
+                val enabled = app.settings.autoCaptureEnabledFlow.first()
+                if (!enabled) return@launch
+
+                val allowedPackages = app.settings.allowedPackagesFlow.first()
+                if (sbn.packageName !in allowedPackages) return@launch
+
+                val fingerprint = "${sbn.packageName}|${title.trim().lowercase(Locale.ROOT)}|${text.trim().lowercase(Locale.ROOT)}|${sbn.postTime / 120_000L}"
+                if (app.settings.isDuplicateAndMark(fingerprint)) return@launch
+
+                val apiKey = app.settings.apiKeyFlow.first().orEmpty()
+                val baseUrl = app.settings.baseUrlFlow.first()
+                val model = app.settings.modelFlow.first()
+                val appName = resolveAppName(sbn.packageName)
+
+                val postDate = Date(sbn.postTime)
+                val occurredOn = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(postDate)
+                val occurredTime = SimpleDateFormat("HH:mm", Locale.US).format(postDate)
+
+                app.agent.processNotification(
+                    apiKey = apiKey,
+                    baseUrl = baseUrl,
+                    model = model,
+                    appName = appName,
+                    packageName = sbn.packageName,
+                    title = title,
+                    body = body,
+                    occurredOn = occurredOn,
+                    occurredTime = occurredTime,
+                )
+            } catch (_: Exception) {
+                // Keep listener alive on transient errors.
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun resolveAppName(pkg: String): String = try {
+        val pm = packageManager
+        val appInfo = pm.getApplicationInfo(pkg, PackageManager.GET_META_DATA)
+        pm.getApplicationLabel(appInfo).toString()
+    } catch (_: Exception) {
+        pkg
+    }
+
+    companion object {
+        private val IGNORED_KEYWORDS = listOf(
+            "otp",
+            "код подтверждения",
+            "verification code",
+            "одноразовый пароль",
+            "никому не сообщайте",
+            "2fa",
+            "cvv",
+            "pin-код",
+        )
+
+        fun isAccessEnabled(context: Context): Boolean {
+            val enabled = Settings.Secure.getString(
+                context.contentResolver,
+                "enabled_notification_listeners",
+            )
+            return enabled?.contains(context.packageName) == true
+        }
+    }
+}
