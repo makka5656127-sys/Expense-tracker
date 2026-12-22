@@ -1,6 +1,8 @@
 package com.mintwise.expense.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,6 +26,22 @@ class SettingsStore(private val context: Context) {
 
     val modelFlow: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[MODEL_KEY]?.takeIf { it.isNotBlank() } ?: QwenClient.DEFAULT_MODEL
+    }
+
+    val currencyFlow: Flow<AppCurrency> = context.dataStore.data.map {
+        AppCurrency.fromCode(it[CURRENCY_KEY])
+    }
+
+    val usdRateFlow: Flow<Double> = context.dataStore.data.map {
+        it[USD_RATE_KEY]?.takeIf { r -> r > 0.0 } ?: AppCurrency.USD.defaultRubPerUnit
+    }
+
+    val eurRateFlow: Flow<Double> = context.dataStore.data.map {
+        it[EUR_RATE_KEY]?.takeIf { r -> r > 0.0 } ?: AppCurrency.EUR.defaultRubPerUnit
+    }
+
+    val darkThemeFlow: Flow<Boolean> = context.dataStore.data.map {
+        it[DARK_THEME_KEY] ?: false
     }
 
     suspend fun setApiKey(apiKey: String) {
@@ -51,6 +69,25 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun setCurrency(currency: AppCurrency) {
+        context.dataStore.edit { it[CURRENCY_KEY] = currency.code }
+    }
+
+    suspend fun setCurrencyRate(currency: AppCurrency, rubPerUnit: Double) {
+        if (rubPerUnit <= 0.0) return
+        context.dataStore.edit {
+            when (currency) {
+                AppCurrency.USD -> it[USD_RATE_KEY] = rubPerUnit
+                AppCurrency.EUR -> it[EUR_RATE_KEY] = rubPerUnit
+                AppCurrency.RUB -> Unit
+            }
+        }
+    }
+
+    suspend fun setDarkTheme(enabled: Boolean) {
+        context.dataStore.edit { it[DARK_THEME_KEY] = enabled }
+    }
+
     suspend fun resetEndpointDefaults() {
         context.dataStore.edit { prefs ->
             prefs.remove(BASE_URL_KEY)
@@ -62,5 +99,24 @@ class SettingsStore(private val context: Context) {
         private val API_KEY = stringPreferencesKey("qwen_api_key")
         private val BASE_URL_KEY = stringPreferencesKey("qwen_base_url")
         private val MODEL_KEY = stringPreferencesKey("qwen_model_id")
+        private val CURRENCY_KEY = stringPreferencesKey("app_currency")
+        private val USD_RATE_KEY = doublePreferencesKey("usd_rate_rub")
+        private val EUR_RATE_KEY = doublePreferencesKey("eur_rate_rub")
+        private val DARK_THEME_KEY = booleanPreferencesKey("dark_theme")
+    }
+}
+
+enum class AppCurrency(
+    val code: String,
+    val symbol: String,
+    val defaultRubPerUnit: Double,
+) {
+    RUB("RUB", "₽", 1.0),
+    USD("USD", "$", 90.0),
+    EUR("EUR", "€", 98.0);
+
+    companion object {
+        fun fromCode(code: String?): AppCurrency =
+            entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) } ?: RUB
     }
 }
