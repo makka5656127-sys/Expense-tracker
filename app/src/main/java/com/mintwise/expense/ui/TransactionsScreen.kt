@@ -19,7 +19,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mintwise.expense.R
 import com.mintwise.expense.ui.theme.Expense
 import com.mintwise.expense.ui.theme.Income
 import com.mintwise.expense.ui.theme.TextSecondary
@@ -29,7 +31,7 @@ fun TransactionsScreen(viewModel: ExpenseViewModel) {
     val state by viewModel.dashboard.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Ledger", style = MaterialTheme.typography.displayMedium)
+        Text(stringResource(R.string.ledger_title), style = MaterialTheme.typography.displayMedium)
         Text(
             state?.month ?: "",
             style = MaterialTheme.typography.bodyMedium,
@@ -39,7 +41,7 @@ fun TransactionsScreen(viewModel: ExpenseViewModel) {
         val txs = state?.transactions.orEmpty()
         if (txs.isEmpty()) {
             Text(
-                "No transactions yet.",
+                stringResource(R.string.ledger_empty),
                 color = TextSecondary,
                 modifier = Modifier.padding(top = 24.dp),
             )
@@ -60,7 +62,7 @@ fun TransactionsScreen(viewModel: ExpenseViewModel) {
                             Column(Modifier.weight(1f)) {
                                 Text(tx.description, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "${tx.occurredOn} · ${tx.category}",
+                                    "${tx.occurredOn} · ${localizedCategory(tx.category)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                 )
