@@ -1,6 +1,9 @@
 package com.mintwise.expense.agent
 
 import com.mintwise.expense.data.ExpenseRepository
+import com.mintwise.expense.data.AppCurrency
+import com.mintwise.expense.data.SettingsStore
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -27,6 +30,7 @@ class ExpenseAgent(
     private val repo: ExpenseRepository,
     private val client: QwenClient = QwenClient(),
     private val model: String = QwenClient.DEFAULT_MODEL,
+    private val settings: SettingsStore? = null,
 ) {
 
     suspend fun converse(
@@ -45,9 +49,10 @@ class ExpenseAgent(
         val today = ExpenseRepository.today()
         val summary = repo.monthSummary()
         val budgets = repo.budgetsFor()
+        val activeCurrency = settings?.currencyFlow?.first() ?: AppCurrency.RUB
         // Compact context — every char is input tokens.
         val ctx = "Today $today. MTD income/expense ${"%.0f".format(summary.income)}/" +
-            "${"%.0f".format(summary.expense)}. Budgets ${budgets.size}."
+            "${"%.0f".format(summary.expense)}. Budgets ${budgets.size}." + " Currency ${activeCurrency.code}."
 
         val messages = mutableListOf<JsonObject>(
             userMessage("[$ctx]\n\n$userInput")
@@ -249,6 +254,26 @@ class ExpenseAgent(
                 })
             }
         }
+        "set_currency" -> {
+            val raw = input["currency"]?.asString() ?: "RUB"
+            val target = AppCurrency.fromCode(raw)
+            val customRate = input["rub_per_unit"]?.jsonPrimitive?.doubleOrNull
+            settings?.setCurrency(target)
+            if (customRate != null && customRate > 0.0 && target != AppCurrency.RUB) {
+                settings?.setCurrencyRate(target, customRate)
+            }
+            val appliedRate = when (target) {
+                AppCurrency.RUB -> 1.0
+                AppCurrency.USD -> customRate?.takeIf { it > 0.0 } ?: settings?.usdRateFlow?.first() ?: target.defaultRubPerUnit
+                AppCurrency.EUR -> customRate?.takeIf { it > 0.0 } ?: settings?.eurRateFlow?.first() ?: target.defaultRubPerUnit
+            }
+            buildJsonObject {
+                put("ok", true)
+                put("currency", target.code)
+                put("symbol", target.symbol)
+                put("rub_per_unit", appliedRate)
+            }
+        }
         else -> buildJsonObject { put("error", "unknown tool $name") }
     }
 
@@ -265,6 +290,7 @@ class ExpenseAgent(
             - Categories: Food, Transport, Entertainment, Bills, Shopping,
               Utilities, Health, Travel, Subscriptions, Income, Misc.
             - For questions, call get_summary or list_transactions first.
+            - To convert or switch the displayed chart and app currency (RUB, EUR, USD), call set_currency.
             - No emojis. No praise. Be brief.
             - Reply in the language of the user's message (in Russian if the user writes in Russian).
             - Always keep category keys in English, tool names unchanged, and dates in YYYY-MM-DD format.
@@ -408,6 +434,24 @@ class ExpenseAgent(
                 parameters = buildJsonObject {
                     put("type", "object")
                     put("properties", buildJsonObject { })
+                },
+            ))
+            add(toolDefinition(
+                name = "set_currency",
+                description = "Switch and automatically convert all displayed charts, totals, budgets and transactions to RUB, EUR, or USD.",
+                parameters = buildJsonObject {
+                    put("type", "object")
+                    put("properties", buildJsonObject {
+                        put("currency", buildJsonObject {
+                            put("type", "string")
+                            put("enum", buildJsonArray { add("RUB"); add("EUR"); add("USD") })
+                        })
+                        put("rub_per_unit", buildJsonObject {
+                            put("type", "number")
+                            put("description", "Optional custom exchange rate in RUB per 1 unit of target currency.")
+                        })
+                    })
+                    put("required", buildJsonArray { add("currency") })
                 },
             ))
         }
