@@ -18,6 +18,9 @@ import com.mintwise.expense.data.GoalEntity
 import com.mintwise.expense.data.MonthSummary
 import com.mintwise.expense.data.SettingsStore
 import com.mintwise.expense.data.TransactionEntity
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class ArchiveMode { DAY, MONTH, YEAR }
 
 data class DashboardState(
     val month: String,
@@ -80,6 +85,15 @@ class ExpenseViewModel(
     private val _month = MutableStateFlow(ExpenseRepository.currentMonth())
     val month: StateFlow<String> = _month.asStateFlow()
 
+    private val _archiveMode = MutableStateFlow(ArchiveMode.MONTH)
+    val archiveMode: StateFlow<ArchiveMode> = _archiveMode.asStateFlow()
+
+    private val _selectedDate = MutableStateFlow(ExpenseRepository.today())
+    val selectedDate: StateFlow<String> = _selectedDate.asStateFlow()
+
+    private val _selectedYear = MutableStateFlow(ExpenseRepository.currentMonth().take(4))
+    val selectedYear: StateFlow<String> = _selectedYear.asStateFlow()
+
     private val _oracle = MutableStateFlow(OracleState())
     val oracle: StateFlow<OracleState> = _oracle.asStateFlow()
 
@@ -105,6 +119,29 @@ class ExpenseViewModel(
 
     val darkTheme: StateFlow<Boolean> = settings.darkThemeFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val language: StateFlow<String> = settings.languageFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "ru")
+
+    val archiveTransactions: StateFlow<List<TransactionEntity>> = combine(
+        _archiveMode,
+        _selectedDate,
+        _month,
+        _selectedYear,
+    ) { mode, date, month, year ->
+        Triple(mode, when (mode) {
+            ArchiveMode.DAY -> date
+            ArchiveMode.MONTH -> month
+            ArchiveMode.YEAR -> year
+        }, month)
+    }.flatMapLatest { (mode, key, _) ->
+        when (mode) {
+            ArchiveMode.DAY -> db.transactionDao().observeForDate(key, 100)
+            ArchiveMode.MONTH -> db.transactionDao().observeForMonth(key, 100)
+            ArchiveMode.YEAR -> db.transactionDao().observeForYear(key, 200)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val dashboard: StateFlow<DashboardState?> = _month.flatMapLatest { m ->
         val moneyFlow = combine(
             db.budgetDao().observeForMonth(m),
@@ -152,9 +189,46 @@ class ExpenseViewModel(
                 rubPerUnit = disp.second,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setMonth(m: String) { _month.value = m }
+
+    fun setLanguage(lang: String) {
+        viewModelScope.launch { settings.setLanguage(lang) }
+    }
+
+    fun setArchiveMode(mode: ArchiveMode) {
+        _archiveMode.value = mode
+    }
+
+    fun clearCurrentMonth() {
+        val target = _month.value
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.clearMonth(target)
+        }
+    }
+
+    fun stepPeriod(delta: Int) {
+        val cal = Calendar.getInstance()
+        when (_archiveMode.value) {
+            ArchiveMode.DAY -> {
+                val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                runCatching { fmt.parse(_selectedDate.value) }.getOrNull()?.let { cal.time = it }
+                cal.add(Calendar.DAY_OF_MONTH, delta)
+                _selectedDate.value = fmt.format(cal.time)
+            }
+            ArchiveMode.MONTH -> {
+                val fmt = SimpleDateFormat("yyyy-MM", Locale.US)
+                runCatching { fmt.parse(_month.value) }.getOrNull()?.let { cal.time = it }
+                cal.add(Calendar.MONTH, delta)
+                _month.value = fmt.format(cal.time)
+            }
+            ArchiveMode.YEAR -> {
+                val yr = _selectedYear.value.toIntOrNull() ?: cal.get(Calendar.YEAR)
+                _selectedYear.value = (yr + delta).toString()
+            }
+        }
+    }
 
     fun ask(input: String) {
         val trimmed = input.trim()
