@@ -16,6 +16,7 @@ import com.mintwise.expense.data.ExpenseRepository
 import com.mintwise.expense.data.FundEntity
 import com.mintwise.expense.data.GoalEntity
 import com.mintwise.expense.data.MonthSummary
+import com.mintwise.expense.data.PendingNotificationTx
 import com.mintwise.expense.data.SettingsStore
 import com.mintwise.expense.data.TransactionEntity
 import java.text.SimpleDateFormat
@@ -122,6 +123,15 @@ class ExpenseViewModel(
 
     val language: StateFlow<String> = settings.languageFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, "ru")
+
+    val autoCaptureEnabled: StateFlow<Boolean> = settings.autoCaptureEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val allowedPackages: StateFlow<Set<String>> = settings.allowedPackagesFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val pendingReviews: StateFlow<List<PendingNotificationTx>> = settings.pendingReviewsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val archiveTransactions: StateFlow<List<TransactionEntity>> = combine(
         _archiveMode,
@@ -281,6 +291,32 @@ class ExpenseViewModel(
 
     fun setDarkTheme(enabled: Boolean) {
         viewModelScope.launch { settings.setDarkTheme(enabled) }
+    }
+
+    fun setAutoCaptureEnabled(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoCaptureEnabled(enabled) }
+    }
+
+    fun toggleAllowedPackage(pkg: String) {
+        viewModelScope.launch { settings.toggleAllowedPackage(pkg) }
+    }
+
+    fun approvePendingReview(item: PendingNotificationTx) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.recordTransaction(
+                amount = item.amount,
+                kind = if (item.kind == "income") "income" else "expense",
+                category = item.category,
+                description = item.description,
+                occurredOn = item.occurredOn,
+                rawInput = item.rawText,
+            )
+            settings.removePendingReview(item.id)
+        }
+    }
+
+    fun dismissPendingReview(id: String) {
+        viewModelScope.launch { settings.removePendingReview(id) }
     }
 
     fun setBudgetManual(category: String, amount: Double, note: String?) {
