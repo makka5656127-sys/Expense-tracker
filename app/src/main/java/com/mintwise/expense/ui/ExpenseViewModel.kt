@@ -136,6 +136,9 @@ class ExpenseViewModel(
     val notifLogs: StateFlow<List<String>> = settings.notifLogsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val lastSeenApp: StateFlow<String> = settings.lastSeenAppFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
     val archiveTransactions: StateFlow<List<TransactionEntity>> = combine(
         _archiveMode,
         _selectedDate,
