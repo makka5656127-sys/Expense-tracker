@@ -8,6 +8,7 @@ import com.mintwise.expense.agent.AgentAction
 import com.mintwise.expense.agent.ExpenseAgent
 import com.mintwise.expense.agent.QwenClient
 import com.mintwise.expense.data.AgentLogEntity
+import com.mintwise.expense.data.AppCurrency
 import com.mintwise.expense.data.AppDatabase
 import com.mintwise.expense.data.BillEntity
 import com.mintwise.expense.data.BudgetEntity
@@ -40,6 +41,8 @@ data class DashboardState(
     val goals: List<GoalEntity>,
     val bills: List<BillEntity>,
     val hasToken: Boolean,
+    val currency: AppCurrency = AppCurrency.RUB,
+    val rubPerUnit: Double = 1.0,
 )
 
 data class OracleState(
@@ -90,6 +93,18 @@ class ExpenseViewModel(
     val modelId: StateFlow<String> = settings.modelFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, QwenClient.DEFAULT_MODEL)
 
+
+    val currency: StateFlow<AppCurrency> = settings.currencyFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppCurrency.RUB)
+
+    val usdRate: StateFlow<Double> = settings.usdRateFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppCurrency.USD.defaultRubPerUnit)
+
+    val eurRate: StateFlow<Double> = settings.eurRateFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppCurrency.EUR.defaultRubPerUnit)
+
+    val darkTheme: StateFlow<Boolean> = settings.darkThemeFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val dashboard: StateFlow<DashboardState?> = _month.flatMapLatest { m ->
         val moneyFlow = combine(
             db.budgetDao().observeForMonth(m),
@@ -114,7 +129,8 @@ class ExpenseViewModel(
         ) { funds, log, goals, bills ->
             ExtrasSnapshot(funds, log, goals, bills)
         }
-        combine(moneyFlow, extrasFlow, settings.apiKeyFlow) { money, extras, key ->
+        val displayCurrencyFlow = combine(settings.currencyFlow, settings.usdRateFlow, settings.eurRateFlow) { curr, usd, eur -> val rate = when (curr) { AppCurrency.RUB -> 1.0; AppCurrency.USD -> usd; AppCurrency.EUR -> eur }; curr to rate }
+        combine(moneyFlow, extrasFlow, settings.apiKeyFlow, displayCurrencyFlow) { money, extras, key , disp->
             DashboardState(
                 month = m,
                 summary = MonthSummary(
@@ -132,6 +148,8 @@ class ExpenseViewModel(
                 goals = extras.goals,
                 bills = extras.bills,
                 hasToken = !key.isNullOrBlank(),
+                currency = disp.first,
+                rubPerUnit = disp.second,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -181,6 +199,14 @@ class ExpenseViewModel(
 
     fun resetEndpointDefaults() {
         viewModelScope.launch { settings.resetEndpointDefaults() }
+    }
+
+    fun setCurrency(c: AppCurrency) {
+        viewModelScope.launch { settings.setCurrency(c) }
+    }
+
+    fun setDarkTheme(enabled: Boolean) {
+        viewModelScope.launch { settings.setDarkTheme(enabled) }
     }
 
     fun setBudgetManual(category: String, amount: Double, note: String?) {
