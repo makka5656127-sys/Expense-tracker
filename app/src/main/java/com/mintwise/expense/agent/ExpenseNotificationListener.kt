@@ -1,6 +1,7 @@
 package com.mintwise.expense.agent
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -21,29 +22,53 @@ class ExpenseNotificationListener : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        val app = applicationContext as? MintwiseApp ?: return
+        val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+        scope.launch {
+            app.settings.addNotifLog("$time · СИСТЕМА · сервис подключён")
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        val app = applicationContext as? MintwiseApp ?: return
+        val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+        scope.launch {
+            app.settings.addNotifLog("$time · СИСТЕМА · сервис отключён")
+        }
+        super.onListenerDisconnected()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
 
         val app = applicationContext as? MintwiseApp ?: return
-        val extras = sbn.notification.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        val extras = sbn.notification.extras
+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val bigText = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        val subText = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
         val body = if (bigText.length >= text.length) bigText else text
         val combined = "$title $body $subText".trim()
-        if (combined.isBlank()) return
 
         scope.launch {
             val postDate = Date(sbn.postTime)
             val time = SimpleDateFormat("HH:mm", Locale.US).format(postDate)
             val appName = resolveAppName(sbn.packageName)
             try {
+                app.settings.setLastSeenApp("$time · $appName (${sbn.packageName})")
+
                 val enabled = app.settings.autoCaptureEnabledFlow.first()
                 if (!enabled) return@launch
 
                 val allowedPackages = app.settings.allowedPackagesFlow.first()
                 if (sbn.packageName !in allowedPackages) return@launch
+
+                if (combined.isBlank()) {
+                    app.settings.addNotifLog("$time · $appName · пустой текст уведомления")
+                    return@launch
+                }
 
                 // Quick filter: skip messages without digits or containing 2FA/OTP/password keywords.
                 if (!combined.any { it.isDigit() }) {
@@ -117,6 +142,13 @@ class ExpenseNotificationListener : NotificationListenerService() {
                 "enabled_notification_listeners",
             )
             return enabled?.contains(context.packageName) == true
+        }
+
+        fun requestRebindService(context: Context) {
+            try {
+                requestRebind(ComponentName(context, ExpenseNotificationListener::class.java))
+            } catch (_: Exception) {
+            }
         }
     }
 }
