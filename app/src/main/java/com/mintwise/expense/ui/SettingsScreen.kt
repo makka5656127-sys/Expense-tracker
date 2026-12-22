@@ -47,6 +47,7 @@ import com.mintwise.expense.ui.theme.TextSecondary
 fun SettingsScreen(viewModel: ExpenseViewModel) {
     val activeCurrency by viewModel.currency.collectAsState()
     val darkTheme by viewModel.darkTheme.collectAsState()
+    val activeLanguage by viewModel.language.collectAsState()
     val savedKey by viewModel.apiKey.collectAsState()
     val savedBaseUrl by viewModel.baseUrl.collectAsState()
     val savedModelId by viewModel.modelId.collectAsState()
@@ -133,6 +134,35 @@ fun SettingsScreen(viewModel: ExpenseViewModel) {
                         checked = darkTheme,
                         onCheckedChange = { viewModel.setDarkTheme(it) },
                     )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Язык / Language", style = MaterialTheme.typography.headlineSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (activeLanguage == "ru") {
+                        Button(onClick = { viewModel.setLanguage("ru") }) {
+                            Text("Русский")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { viewModel.setLanguage("ru") }) {
+                            Text("Русский")
+                        }
+                    }
+                    if (activeLanguage == "en") {
+                        Button(onClick = { viewModel.setLanguage("en") }) {
+                            Text("English")
+                        }
+                    } else {
+                        OutlinedButton(onClick = { viewModel.setLanguage("en") }) {
+                            Text("English")
+                        }
+                    }
                 }
             }
         }
